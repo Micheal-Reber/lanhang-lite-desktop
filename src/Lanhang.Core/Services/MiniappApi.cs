@@ -21,6 +21,25 @@ public sealed class MiniappApi
         _rce = rce;
     }
 
+    /// <summary>
+    /// 预取 ldapToken（登录成功后立刻调用）。
+    ///
+    /// 主 API 的 RCESESSIONID 可能很快失效（实测登录后约 10 分钟就回 no login），
+    /// 而 ldapToken 是 JWT、约 2 小时有效。登录瞬间把它拿到手，之后课表/成绩的
+    /// 握手就不再依赖主 API 会话是否还活着。失败不抛：课表加载时还有一次重试机会，
+    /// 错误留到那时报更准确。
+    /// </summary>
+    public async Task PrefetchLdapTokenAsync(CancellationToken ct = default)
+    {
+        if (Jwt.IsFresh(_session.LdapToken)) return;
+
+        var refreshed = await _rce.GetLdapTokenAsync(ct).ConfigureAwait(false);
+        if (!string.IsNullOrEmpty(refreshed))
+        {
+            _session.LdapToken = refreshed;
+        }
+    }
+
     /// <summary>走 go.nchu.edu.cn 网关换 miniapp 会话</summary>
     public async Task<bool> HandshakeAsync(CancellationToken ct = default)
     {
@@ -36,6 +55,9 @@ public sealed class MiniappApi
             }
             catch (Exception ex)
             {
+                // 10108 = 主 API 会话已失效（no login）。此时不能带着空 Token 继续握手：
+                // 网关会 302 到 Error/Error.aspx?code=20000，最终 200 但内容是
+                // 「请使用南昌航空大学客户端」，看起来像握手成功，实际什么都没换到。
                 _http.Log?.Invoke($"刷新 ldapToken 失败：{ex.Message}");
             }
         }
@@ -52,9 +74,17 @@ public sealed class MiniappApi
             .GetAsync(LanhangHttp.HandshakeUrl, withCookie: true, headers, ct)
             .ConfigureAwait(false);
 
-        // 成功判据不是「302 到了」，而是最终 2xx 且没落到错误页
+        // 成功判据（三条缺一不可）：
+        // 1. 最终 2xx —— 不能停在网关的错误跳转上；
+        // 2. 最终落在 miniapp 域 —— 成功握手的 302 目标是 miniapp.app.nchu.edu.cn；
+        // 3. 不是网关的「请用客户端打开」限制页 —— Token 为空/失效时
+        //    go.nchu.edu.cn 会 302 到 Error/Error.aspx?code=20000，最终 200 且
+        //    不含「身份鉴权失败」，只靠关键字会把这种情况误判成握手成功。
         return response.IsSuccess
+               && response.FinalUri.Host.Contains("miniapp", StringComparison.OrdinalIgnoreCase)
                && !response.Body.Contains("身份鉴权失败", StringComparison.Ordinal)
+               && !response.Body.Contains("请使用南昌航空大学客户端", StringComparison.Ordinal)
+               && !response.Body.Contains("请在客户端中打开", StringComparison.Ordinal)
                && !response.Body.Contains("Error.aspx", StringComparison.Ordinal);
     }
 
@@ -85,7 +115,7 @@ public sealed class MiniappApi
 
             if (!await HandshakeAsync(ct).ConfigureAwait(false))
             {
-                throw new ApiException(-1, "课表服务登录失败（会话建立不上，通常是校园网不可达或令牌失效）");
+                throw new ApiException(-1, "登录已过期：请在设置页退出登录后重新登录（若刚登录过，请确认校园网可达）");
             }
 
             body = await FetchOnceAsync(url, ct).ConfigureAwait(false);

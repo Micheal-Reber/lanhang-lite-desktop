@@ -162,6 +162,10 @@ public partial class App : Application
         services.AddSingleton<ThemeService>();
         services.AddSingleton<CredentialStore>();
         services.AddSingleton<NavigationService>();
+        services.AddSingleton<FloatingScheduleService>();
+        services.AddSingleton<FloatingScheduleWindow>();
+        services.AddSingleton<WorkbenchPreflight>();
+        services.AddSingleton<WebAppWindowService>();
 
         // ---- ViewModels ----
         services.AddTransient<LoginViewModel>();
@@ -184,5 +188,6 @@ public partial class App : Application
         services.AddTransient<SettingsPage>();
         services.AddTransient<CampusNetPage>();
         services.AddTransient<MomentsPage>();
+        services.AddTransient<WebAppWindow>();
     }
 }

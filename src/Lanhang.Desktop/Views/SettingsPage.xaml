@@ -13,7 +13,7 @@
     </Page.Resources>
 
     <ScrollViewer>
-        <StackPanel Padding="24,16,24,24" Spacing="24" MaxWidth="860" HorizontalAlignment="Left">
+        <StackPanel Padding="24,16,24,24" Spacing="24">
 
             <StackPanel>
                 <TextBlock Text="设置" Style="{StaticResource PageTitleStyle}" />
@@ -123,6 +123,42 @@
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1" VerticalAlignment="Center"
                                       IsOn="{x:Bind ViewModel.StartupEnabled, Mode=TwoWay}" />
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource SettingsRowStyle}">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock Text="桌面悬浮课表" Style="{StaticResource RowTitleStyle}" />
+                            <TextBlock Text="在桌面角落常驻一张小卡片，显示正在上 / 下一节课与倒计时；拖动可移动，右键可隐藏"
+                                       Style="{StaticResource RowDescriptionStyle}" />
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" VerticalAlignment="Center"
+                                      IsOn="{x:Bind ViewModel.FloatingSchedule, Mode=TwoWay}" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+                <TextBlock Text="服务" Style="{StaticResource SectionHeaderStyle}" />
+
+                <Border Style="{StaticResource SettingsRowStyle}">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock Text="办事大厅" Style="{StaticResource RowTitleStyle}" />
+                            <TextBlock Text="用系统浏览器打开学校办事大厅（登录态不共享，需重新登录一次）"
+                                       Style="{StaticResource RowDescriptionStyle}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="打开" VerticalAlignment="Center"
+                                Command="{x:Bind ViewModel.OpenWorkHallCommand}" />
                     </Grid>
                 </Border>
             </StackPanel>

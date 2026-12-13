@@ -34,6 +34,7 @@ public static class LanhangServiceCollectionExtensions
         services.AddSingleton<CampusNetApi>();
         services.AddSingleton<MediaUploadService>();
         services.AddSingleton<MomentFilterService>();
+        services.AddSingleton<LocalCourseStore>();
 
         // ScheduleWeek 的构造函数要一个 Func<long>（缓存文件最后写入时间），
         // 容器解析不出 Func，必须显式给工厂 —— 否则启动时 InvalidOperationException

@@ -5,7 +5,16 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Microsoft.UI.Xaml.Controls">
 
-    <Grid x:Name="RootGrid">
+    <Grid x:Name="RootGrid" KeyDown="OnRootKeyDown">
+        <Grid.KeyboardAccelerators>
+            <!-- Ctrl+1..4 切页（ui-spec §7）；Ctrl+, 在 KeyDown 里处理（VirtualKey 枚举没有逗号键） -->
+            <KeyboardAccelerator Key="Number1" Modifiers="Control" Invoked="OnScheduleShortcut" />
+            <KeyboardAccelerator Key="Number2" Modifiers="Control" Invoked="OnGradesShortcut" />
+            <KeyboardAccelerator Key="Number3" Modifiers="Control" Invoked="OnCampusNetShortcut" />
+            <KeyboardAccelerator Key="Number4" Modifiers="Control" Invoked="OnMomentsShortcut" />
+            <KeyboardAccelerator Key="Number5" Modifiers="Control" Invoked="OnWorkbenchShortcut" />
+        </Grid.KeyboardAccelerators>
+
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition Height="*" />
@@ -59,6 +68,16 @@
                 <controls:NavigationViewItem Content="工作圈" Tag="moments">
                     <controls:NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE8FA;" />
+                    </controls:NavigationViewItem.Icon>
+                </controls:NavigationViewItem>
+                <controls:NavigationViewItem Content="办事大厅" Tag="workbench">
+                    <controls:NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE821;" />
+                    </controls:NavigationViewItem.Icon>
+                </controls:NavigationViewItem>
+                <controls:NavigationViewItem Content="赣青二课" Tag="gqhw">
+                    <controls:NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8F1;" />
                     </controls:NavigationViewItem.Icon>
                 </controls:NavigationViewItem>
             </controls:NavigationView.MenuItems>

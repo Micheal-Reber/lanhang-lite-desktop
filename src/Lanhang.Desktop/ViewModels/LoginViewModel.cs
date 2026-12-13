@@ -16,6 +16,7 @@ namespace Lanhang.Desktop.ViewModels;
 public sealed partial class LoginViewModel : ObservableObject
 {
     private readonly AuthenticationService _auth;
+    private readonly MiniappApi _miniapp;
 
     [ObservableProperty]
     private string account;
@@ -31,9 +32,10 @@ public sealed partial class LoginViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasError))]
     private string? errorMessage;
 
-    public LoginViewModel(AuthenticationService auth, Session session)
+    public LoginViewModel(AuthenticationService auth, Session session, MiniappApi miniapp)
     {
         _auth = auth;
+        _miniapp = miniapp;
         // 记住上次学号；密码永远不记
         account = session.Username;
     }
@@ -67,6 +69,19 @@ public sealed partial class LoginViewModel : ObservableObject
             if (!alive)
             {
                 error = "登录成功但会话不可用，请重试（反复失败先在学校门户登录一次）";
+            }
+            else
+            {
+                // 预取 ldapToken（约 2 小时有效）：主 API 会话可能很快失效，
+                // 但它不影响课表/成绩继续工作。失败不阻断登录，课表加载时会再试一次。
+                try
+                {
+                    await _miniapp.PrefetchLdapTokenAsync();
+                }
+                catch
+                {
+                    // 留到课表加载时报更准确的错误
+                }
             }
         }
 

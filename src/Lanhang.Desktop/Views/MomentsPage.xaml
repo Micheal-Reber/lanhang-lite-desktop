@@ -89,11 +89,12 @@
                                            TextWrapping="Wrap" IsTextSelectionEnabled="True"
                                            Visibility="{Binding Text, Converter={StaticResource TextToVisibility}}" />
 
-                                <!-- 图：单张放大；多张三列九宫格 -->
+                                <!-- 图：单张按原始长宽比缩放（长图不裁切，超高图收敛到 480 高）；多张三列九宫格 -->
                                 <Grid Visibility="{Binding HasMedia, Converter={StaticResource BoolToVisibility}}">
                                     <Border Visibility="{Binding IsSingleImage, Converter={StaticResource BoolToVisibility}}"
-                                            CornerRadius="6" MaxWidth="320" HorizontalAlignment="Left">
-                                        <Image Source="{Binding MediaUrls[0]}" MaxHeight="260" Stretch="UniformToFill"
+                                            CornerRadius="6" HorizontalAlignment="Left">
+                                        <Image Source="{Binding MediaUrls[0]}" MaxWidth="360" MaxHeight="480"
+                                               Stretch="Uniform"
                                                Tag="{Binding MediaUrls[0]}" Tapped="OnImageTapped" />
                                     </Border>
 

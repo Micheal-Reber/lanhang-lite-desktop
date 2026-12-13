@@ -6,7 +6,7 @@
     xmlns:shapes="using:Microsoft.UI.Xaml.Shapes">
 
     <ScrollViewer>
-        <StackPanel Padding="24,16,24,24" Spacing="16" MaxWidth="880" HorizontalAlignment="Left">
+        <StackPanel Padding="24,16,24,24" Spacing="16">
 
             <Grid>
                 <StackPanel>

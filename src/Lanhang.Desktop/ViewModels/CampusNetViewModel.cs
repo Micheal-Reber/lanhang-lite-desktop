@@ -75,7 +75,7 @@ public sealed partial class CampusNetViewModel : ObservableObject
         foreach (var domain in FallbackDomains) Domains.Add(domain);
     }
 
-    public ObservableCollection<string> Domains { get; }
+    public ObservableCollection<string> Domains { get; } = new();
 
     public bool HasError => !string.IsNullOrEmpty(ErrorMessage);
 

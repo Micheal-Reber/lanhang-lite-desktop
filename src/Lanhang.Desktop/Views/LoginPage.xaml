@@ -5,43 +5,53 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Grid KeyDown="OnPageKeyDown">
-        <!-- 卡片给一块明确的「可操作区域」：飘在 Mica 上的几行控件会让人以为界面点不动 -->
-        <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1" CornerRadius="8" Padding="32,28"
-                MaxWidth="424" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <StackPanel Spacing="12">
+        <!--
+          窗口小到卡片放不下时（最小 880×560），底部错误信息会被裁掉，
+          所以整张卡片放进 ScrollViewer；MinHeight 绑定视口高度，
+          窗口够大时靠 StackPanel 的 VerticalAlignment 居中，不够大时出现滚动条。
+        -->
+        <ScrollViewer x:Name="Scroller"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <!-- 卡片给一块明确的「可操作区域」：飘在 Mica 上的几行控件会让人以为界面点不动 -->
+            <Border MinHeight="{x:Bind Scroller.ActualHeight, Mode=OneWay}"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="32,28" Margin="0,24"
+                    MaxWidth="424" HorizontalAlignment="Center" VerticalAlignment="Stretch">
+                <StackPanel Spacing="12" VerticalAlignment="Center">
 
-                <Image Width="56" Height="56" HorizontalAlignment="Left" Stretch="Uniform"
-                       Source="ms-appx:///Assets/app-256.png" />
+                    <Image Width="56" Height="56" HorizontalAlignment="Left" Stretch="Uniform"
+                           Source="ms-appx:///Assets/app-256.png" />
 
-            <TextBlock Text="登录蓝航" Style="{StaticResource TitleTextBlockStyle}" Margin="0,4,0,0" />
-            <TextBlock Style="{StaticResource HintTextStyle}"
-                       Text="使用学校统一身份认证账号。密码只在本机用于换取登录令牌，不会保存明文。" />
+                    <TextBlock Text="登录蓝航" Style="{StaticResource TitleTextBlockStyle}" Margin="0,4,0,0" />
+                    <TextBlock Style="{StaticResource HintTextStyle}"
+                               Text="使用学校统一身份认证账号。密码只在本机用于换取登录令牌，不会保存明文。" />
 
-            <TextBox x:Name="AccountBox" Header="学号 / 工号" Margin="0,8,0,0"
-                     PlaceholderText="2023xxxxxxx"
-                     Text="{x:Bind ViewModel.Account, Mode=TwoWay}" />
+                    <TextBox x:Name="AccountBox" Header="学号 / 工号" Margin="0,8,0,0"
+                             PlaceholderText="2023xxxxxxx"
+                             Text="{x:Bind ViewModel.Account, Mode=TwoWay}" />
 
-            <PasswordBox x:Name="PasswordBox" Header="密码" />
+                    <PasswordBox x:Name="PasswordBox" Header="密码" />
 
-            <Button x:Name="LoginButton" Content="登录" Style="{StaticResource AccentButtonStyle}"
-                    HorizontalAlignment="Stretch" Click="OnLoginClick"
-                    IsEnabled="{x:Bind ViewModel.IsInteractive, Mode=OneWay}" />
+                    <Button x:Name="LoginButton" Content="登录" Style="{StaticResource AccentButtonStyle}"
+                            HorizontalAlignment="Stretch" Click="OnLoginClick"
+                            IsEnabled="{x:Bind ViewModel.IsInteractive, Mode=OneWay}" />
 
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <ProgressRing Width="18" Height="18"
-                              IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
-                              Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
-                <TextBlock Style="{StaticResource HintTextStyle}" VerticalAlignment="Center"
-                           Text="正在验证账号…"
-                           Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
-            </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ProgressRing Width="18" Height="18"
+                                      IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                                      Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Style="{StaticResource HintTextStyle}" VerticalAlignment="Center"
+                                   Text="正在验证账号…"
+                                   Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
 
-            <InfoBar Severity="Error" IsClosable="True" Title="登录失败"
-                     IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
-                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
-            </StackPanel>
-        </Border>
+                    <InfoBar Severity="Error" IsClosable="True" Title="登录失败"
+                             IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                             Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
     </Grid>
 </Page>

@@ -23,9 +23,14 @@ namespace Lanhang.Desktop.Helpers;
 public static class ScheduleGridRenderer
 {
     public const double TimeColumnWidth = 60;
+    /// <summary>列宽/行高的兜底值（布局尺寸未知时），也是拉伸时的最小/最大值</summary>
     public const double DayColumnWidth = 146;
+    public const double MinDayColumnWidth = 110;
+    public const double MaxDayColumnWidth = 240;
     public const double HeaderHeight = 34;
     public const double PeriodRowHeight = 46;
+    public const double MinPeriodRowHeight = 40;
+    public const double MaxPeriodRowHeight = 96;
 
     /// <summary>课程色板：8 个中等明度色相，亮/暗主题下都能压在卡片底上读得清</summary>
     private static readonly Color[] CourseColors =
@@ -40,22 +45,28 @@ public static class ScheduleGridRenderer
         Color.FromArgb(255, 0xB0, 0x4A, 0x4A),
     ];
 
-    public static void Render(Grid host, IReadOnlyList<IReadOnlyList<Block>> days)
+    /// <param name="availableWidth">可用宽度（不含 GridHost 左右外边距）；0 表示未知，用兜底列宽</param>
+    /// <param name="availableHeight">可用高度（不含 GridHost 下外边距）；0 表示未知，用兜底行高</param>
+    public static void Render(Grid host, IReadOnlyList<IReadOnlyList<Block>> days,
+        double availableWidth = 0, double availableHeight = 0)
     {
         host.Children.Clear();
         host.ColumnDefinitions.Clear();
         host.RowDefinitions.Clear();
 
+        var dayWidth = StretchDayWidth(availableWidth);
+        var rowHeight = StretchRowHeight(availableHeight);
+
         host.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(TimeColumnWidth) });
         for (var i = 0; i < 7; i++)
         {
-            host.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(DayColumnWidth) });
+            host.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(dayWidth) });
         }
 
         host.RowDefinitions.Add(new RowDefinition { Height = new GridLength(HeaderHeight) });
         for (var i = 0; i < PeriodClock.Count; i++)
         {
-            host.RowDefinitions.Add(new RowDefinition { Height = new GridLength(PeriodRowHeight) });
+            host.RowDefinitions.Add(new RowDefinition { Height = new GridLength(rowHeight) });
         }
 
         var today = TodayIndex();
@@ -68,6 +79,22 @@ public static class ScheduleGridRenderer
     }
 
     private static int TodayIndex() => ((int)DateTime.Now.DayOfWeek + 6) % 7;
+
+    /// <summary>7 列平分可用宽度（窗口变大时撑满），窗口太窄时保持可读的最小列宽并横向滚动</summary>
+    private static double StretchDayWidth(double availableWidth)
+    {
+        if (availableWidth <= 0) return DayColumnWidth;
+        var stretched = (availableWidth - TimeColumnWidth) / 7.0;
+        return Math.Clamp(stretched, MinDayColumnWidth, MaxDayColumnWidth);
+    }
+
+    /// <summary>12 节平分可用高度（窗口变高时撑满），窗口太矮时保持最小行高并纵向滚动</summary>
+    private static double StretchRowHeight(double availableHeight)
+    {
+        if (availableHeight <= 0) return PeriodRowHeight;
+        var stretched = (availableHeight - HeaderHeight) / PeriodClock.Count;
+        return Math.Clamp(stretched, MinPeriodRowHeight, MaxPeriodRowHeight);
+    }
 
     private static Style Res(string key) => (Style)Application.Current.Resources[key];
 
