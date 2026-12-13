@@ -22,6 +22,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly ThemeService _theme;
     private readonly ReminderService _reminder;
     private readonly AuthenticationService _auth;
+    private readonly FloatingScheduleService _floating;
+    private readonly WebAppWindowService _webApps;
 
     [ObservableProperty]
     private int themeIndex;
@@ -39,6 +41,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool startupEnabled;
 
     [ObservableProperty]
+    private bool floatingSchedule;
+
+    [ObservableProperty]
     private string accountText = "未登录";
 
     [ObservableProperty]
@@ -51,12 +56,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool isAboutOpen;
 
-    public SettingsViewModel(Session session, ThemeService theme, ReminderService reminder, AuthenticationService auth)
+    public SettingsViewModel(Session session, ThemeService theme, ReminderService reminder,
+        AuthenticationService auth, FloatingScheduleService floating, WebAppWindowService webApps)
     {
         _session = session;
         _theme = theme;
         _reminder = reminder;
         _auth = auth;
+        _floating = floating;
+        _webApps = webApps;
     }
 
     public event EventHandler? SignedOut;
@@ -83,6 +91,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         CloseToTray = _session.CloseToTray;
 
+        FloatingSchedule = _session.FloatingSchedule;
+
         // 以注册表实际状态为准（用户可能在别处删过）
         var startup = StartupService.IsEnabled();
         _session.StartupEnabled = startup;
@@ -104,6 +114,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_loading) return;
         _theme.Mode = value switch { 1 => "light", 2 => "dark", _ => "system" };
         _theme.Apply();
+    }
+
+    partial void OnFloatingScheduleChanged(bool value)
+    {
+        if (_loading) return;
+        _session.FloatingSchedule = value;
+        _floating.ApplyEnabledState();
     }
 
     partial void OnReminderEnabledChanged(bool value)
@@ -147,6 +164,22 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void DismissWarning() => WarningMessage = null;
+
+    /// <summary>
+    /// 打开办事大厅（独立窗口，窗口按网页内容自适应尺寸）。
+    /// 登录态、网关预检都在窗口内部处理，这里只负责入口。
+    /// </summary>
+    [RelayCommand]
+    private void OpenWorkHall()
+    {
+        if (!_session.IsLoggedIn)
+        {
+            WarningMessage = "请先登录再打开办事大厅。";
+            return;
+        }
+
+        _ = _webApps.ShowWorkbenchAsync();
+    }
 
     [RelayCommand]
     private void SignOut()

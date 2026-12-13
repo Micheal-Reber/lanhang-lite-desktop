@@ -24,17 +24,19 @@ public sealed class ReminderService
     private readonly ScheduleRepository _repository;
     private readonly ScheduleWeek _week;
     private readonly NotificationService _notify;
+    private readonly LocalCourseStore _localCourses;
     private readonly DispatcherQueueTimer _timer;
 
     private ScheduleData? _data;
 
     public ReminderService(Session session, ScheduleRepository repository, ScheduleWeek week,
-        NotificationService notify)
+        NotificationService notify, LocalCourseStore localCourses)
     {
         _session = session;
         _repository = repository;
         _week = week;
         _notify = notify;
+        _localCourses = localCourses;
 
         var queue = DispatcherQueue.GetForCurrentThread()
                     ?? throw new InvalidOperationException("ReminderService 必须在 UI 线程创建");
@@ -84,7 +86,8 @@ public sealed class ReminderService
         if (week is null) return;
 
         var dayIndex = ((int)now.DayOfWeek + 6) % 7;
-        var blocks = DayCourses.Of(data, dayIndex, week.Value);
+        // 自建课程同样进提醒：用户自己排的课也应该上课前响
+        var blocks = DayCourses.Of(data, dayIndex, week.Value, _localCourses.BlocksFor(week.Value));
         if (blocks.Count == 0) return;
 
         var lead = Math.Clamp(_session.ReminderLeadMinutes, 0, 30);

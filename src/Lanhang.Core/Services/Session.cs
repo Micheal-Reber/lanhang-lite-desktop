@@ -51,6 +51,9 @@ public sealed class Session
         public const string ReminderLead = "reminderLeadMinutes";
         public const string StartupEnabled = "startupEnabled";
         public const string CloseToTray = "closeToTray";
+        public const string FloatingSchedule = "floatingSchedule";
+        public const string FloatingLeft = "floatingLeft";
+        public const string FloatingTop = "floatingTop";
     }
 
     public string DeviceId { get; }
@@ -181,6 +184,26 @@ public sealed class Session
     {
         get => _store.GetBool(Keys.CloseToTray, true);
         set => _store.Set(Keys.CloseToTray, value);
+    }
+
+    /// <summary>桌面悬浮课表常驻显示</summary>
+    public bool FloatingSchedule
+    {
+        get => _store.GetBool(Keys.FloatingSchedule, false);
+        set => _store.Set(Keys.FloatingSchedule, value);
+    }
+
+    /// <summary>悬浮窗上次位置（像素；-1 表示未记录，由服务给默认位置）</summary>
+    public int FloatingLeft
+    {
+        get => _store.GetInt(Keys.FloatingLeft, -1);
+        set => _store.Set(Keys.FloatingLeft, value);
+    }
+
+    public int FloatingTop
+    {
+        get => _store.GetInt(Keys.FloatingTop, -1);
+        set => _store.Set(Keys.FloatingTop, value);
     }
 
     /// <summary>已经弹过的提醒标记，形如 "2026-12-07|高等数学|1"</summary>

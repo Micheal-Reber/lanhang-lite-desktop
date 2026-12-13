@@ -9,6 +9,7 @@ using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 
@@ -27,17 +28,25 @@ public sealed partial class MainWindow : Window
     private readonly NavigationService _navigation;
     private readonly ReminderService _reminders;
     private readonly NotificationService _notifications;
+    private readonly FloatingScheduleService _floating;
+    private readonly WebAppWindowService _webApps;
 
     private readonly AppWindow _appWindow;
     private TrayIcon? _tray;
     private bool _exiting;
+
+    /// <summary>上一次真实占用的导航项（办事大厅/二课开独立窗口后要把选中态还给它）</summary>
+    private object? _lastNavItem;
+    private bool _restoringNav;
 
     public MainWindow(
         Session session,
         ThemeService theme,
         NavigationService navigation,
         ReminderService reminders,
-        NotificationService notifications)
+        NotificationService notifications,
+        FloatingScheduleService floating,
+        WebAppWindowService webApps)
     {
         InitializeComponent();
 
@@ -46,6 +55,8 @@ public sealed partial class MainWindow : Window
         _navigation = navigation;
         _reminders = reminders;
         _notifications = notifications;
+        _floating = floating;
+        _webApps = webApps;
 
         Title = "蓝航 Lite";
 
@@ -107,6 +118,8 @@ public sealed partial class MainWindow : Window
             Nav.IsPaneVisible = false;
             _navigation.NavigateTo<LoginPage>();
         }
+
+        _floating.ApplyEnabledState();
     }
 
     /// <summary>Mica 优先，Win10 回退 Acrylic，再不行纯色</summary>
@@ -149,20 +162,26 @@ public sealed partial class MainWindow : Window
         Nav.SelectedItem = Nav.MenuItems[0];
         _navigation.NavigateTo<SchedulePage>();
         _reminders.ApplyEnabledState();
+        _floating.ApplyEnabledState();
     }
 
     /// <summary>退出登录后回到登录页</summary>
     public void AfterLogout()
     {
         _reminders.Stop();
+        _floating.Hide();
         // 同上：切回登录页时导航条要收起，但不能置 Enabled=false（否则登录页控件全部失活）
         Nav.IsPaneVisible = false;
         Nav.SelectedItem = null;
         _navigation.NavigateTo<LoginPage>();
     }
 
-    /// <summary>课表刷新后推给提醒服务，省掉轮询读盘</summary>
-    public void NotifyScheduleChanged(ScheduleData data) => _reminders.UpdateSchedule(data);
+    /// <summary>课表刷新后推给提醒服务与悬浮窗，省掉轮询读盘</summary>
+    public void NotifyScheduleChanged(ScheduleData data)
+    {
+        _reminders.UpdateSchedule(data);
+        _floating.UpdateSchedule(data);
+    }
 
     /// <summary>开机自启（--tray）时直接进托盘，不弹窗前打扰</summary>
     public void HideToTray() => _appWindow.Hide();
@@ -210,6 +229,8 @@ public sealed partial class MainWindow : Window
 
     private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
+        if (_restoringNav) return;
+
         if (!_session.IsLoggedIn)
         {
             _navigation.NavigateTo<LoginPage>();
@@ -218,11 +239,26 @@ public sealed partial class MainWindow : Window
 
         if (args.IsSettingsSelected)
         {
+            _lastNavItem = Nav.SettingsItem;
             _navigation.NavigateTo<SettingsPage>();
             return;
         }
 
         var tag = (args.SelectedItem as NavigationViewItem)?.Tag as string;
+
+        // 办事大厅 / 赣青二课：开独立窗口，不占用主窗口导航 —— 选中态恢复给原页面
+        if (tag is "workbench" or "gqhw")
+        {
+            _ = tag == "workbench" ? _webApps.ShowWorkbenchAsync() : _webApps.ShowGqhwAsync();
+
+            _restoringNav = true;
+            Nav.SelectedItem = _lastNavItem ?? Nav.MenuItems[0];
+            _restoringNav = false;
+            return;
+        }
+
+        _lastNavItem = args.SelectedItem;
+
         switch (tag)
         {
             case "grades":
@@ -237,6 +273,66 @@ public sealed partial class MainWindow : Window
             default:
                 _navigation.NavigateTo<SchedulePage>();
                 break;
+        }
+    }
+
+    // ---------------------------------------------------------------- 快捷键
+
+    private void OnScheduleShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        SelectNav(0);
+    }
+
+    private void OnGradesShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        SelectNav(1);
+    }
+
+    private void OnCampusNetShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        SelectNav(2);
+    }
+
+    private void OnMomentsShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        SelectNav(3);
+    }
+
+    private void OnWorkbenchShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        SelectNav(4);
+    }
+
+    /// <summary>
+    /// Ctrl+, 打开设置。
+    /// VirtualKey 枚举里没有逗号键（VK_OEM_COMMA = 0xBC），KeyboardAccelerator 声明不出来，
+    /// 只能在 KeyDown 里判裸键码 + Control 状态。
+    /// </summary>
+    private void OnRootKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        const int VkOemComma = 0xBC;
+        if ((int)e.Key != VkOemComma) return;
+
+        var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control);
+        if ((ctrl & Windows.UI.Core.CoreVirtualKeyStates.Down) == 0) return;
+
+        if (!_session.IsLoggedIn) return;
+        Nav.SelectedItem = Nav.SettingsItem;
+        e.Handled = true;
+    }
+
+    /// <summary>index = 0..3 对应课表/成绩/校园网/工作圈</summary>
+    private void SelectNav(int index)
+    {
+        if (!_session.IsLoggedIn) return;
+        if (index >= 0 && index < Nav.MenuItems.Count)
+        {
+            Nav.SelectedItem = Nav.MenuItems[index];
         }
     }
 }

@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using Lanhang.Core.Domain;
 using Lanhang.Core.Models;
 using Lanhang.Core.Repositories;
+using Lanhang.Core.Services;
 
 namespace Lanhang.Desktop.ViewModels;
 
@@ -20,6 +21,7 @@ public sealed partial class ScheduleViewModel : ObservableObject
 {
     private readonly ScheduleRepository _repository;
     private readonly ScheduleWeek _week;
+    private readonly LocalCourseStore _localCourses;
 
     [ObservableProperty]
     private string weekTitle = "课表";
@@ -41,10 +43,11 @@ public sealed partial class ScheduleViewModel : ObservableObject
     [ObservableProperty]
     private int week;
 
-    public ScheduleViewModel(ScheduleRepository repository, ScheduleWeek week)
+    public ScheduleViewModel(ScheduleRepository repository, ScheduleWeek week, LocalCourseStore localCourses)
     {
         _repository = repository;
         _week = week;
+        _localCourses = localCourses;
     }
 
     /// <summary>网格需要重画（周次变了 / 数据换了）</summary>
@@ -129,8 +132,11 @@ public sealed partial class ScheduleViewModel : ObservableObject
     {
         if (Data is null) return;
 
+        // 自建课程与学校课程同一套合并口径：先按周过滤，再交给 DayCourses 合并连堂
+        var locals = _localCourses.BlocksFor(Week);
+
         Days = Enumerable.Range(0, 7)
-            .Select(d => (IReadOnlyList<Block>)DayCourses.Of(Data, d, Week))
+            .Select(d => (IReadOnlyList<Block>)DayCourses.Of(Data, d, Week, locals))
             .ToArray();
 
         var total = Days.Sum(d => d.Count);
@@ -141,6 +147,41 @@ public sealed partial class ScheduleViewModel : ObservableObject
         Subtitle = $"{termText}本周 {total} 节课";
 
         GridInvalidated?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>可导出的自建课程列表（新建对话框的「已添加」清单用）</summary>
+    public IReadOnlyList<LocalCourse> LocalCourses => _localCourses.All();
+
+    /// <summary>新建自建课程后立即并进当前周显示</summary>
+    public void AddLocalCourse(LocalCourse course)
+    {
+        _localCourses.Add(course);
+        Rebuild();
+    }
+
+    public void RemoveLocalCourse(string id)
+    {
+        _localCourses.Remove(id);
+        Rebuild();
+    }
+
+    /// <summary>
+    /// 构建导出上下文。返回 null = 还没有课表数据或拿不到第 1 周日期（没锚点也没缓存）。
+    /// </summary>
+    public ScheduleExporter.Context? BuildExportContext()
+    {
+        if (Data?.WeekInfo is not { } info) return null;
+
+        // 第 1 周周一：有锚点用锚点，否则用缓存时间反推（ScheduleWeek 内部两种来源都覆盖）
+        var monday = _week.DateOf(1, 0, info.CurrentWeekNumber);
+        if (monday is null) return null;
+
+        return new ScheduleExporter.Context(
+            Data,
+            monday.Value,
+            info.StartWeekNumber,
+            info.EndWeekNumber,
+            _localCourses.All());
     }
 
     private void ShowError(string message, bool warning)

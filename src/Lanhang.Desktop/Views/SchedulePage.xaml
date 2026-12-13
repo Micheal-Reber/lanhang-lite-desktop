@@ -4,6 +4,12 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="F5" Invoked="OnRefreshShortcut" />
+        <KeyboardAccelerator Key="Left" Invoked="OnPreviousWeekShortcut" />
+        <KeyboardAccelerator Key="Right" Invoked="OnNextWeekShortcut" />
+    </Page.KeyboardAccelerators>
+
     <Grid Padding="24,16,24,24" RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -34,6 +40,14 @@
                     <FontIcon Glyph="&#xE76C;" FontSize="14" />
                 </Button>
                 <AppBarSeparator />
+                <Button Content="新建课程" Click="OnNewCourseClick"
+                        ToolTipService.ToolTip="添加本地课程（不写入学校课表）"
+                        AutomationProperties.Name="新建课程"
+                        IsEnabled="{x:Bind ViewModel.IsInteractive, Mode=OneWay}" />
+                <Button Content="导出" Click="OnExportClick"
+                        ToolTipService.ToolTip="导出为日历 .ics 或表格 .csv"
+                        AutomationProperties.Name="导出课表"
+                        IsEnabled="{x:Bind ViewModel.IsInteractive, Mode=OneWay}" />
                 <Button Command="{x:Bind ViewModel.RefreshCommand}"
                         ToolTipService.ToolTip="刷新（F5）" AutomationProperties.Name="刷新"
                         IsEnabled="{x:Bind ViewModel.IsInteractive, Mode=OneWay}">
@@ -53,7 +67,8 @@
                 BorderThickness="1"
                 CornerRadius="8">
             <Grid>
-                <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                <ScrollViewer x:Name="GridScroller"
+                              HorizontalScrollBarVisibility="Auto"
                               VerticalScrollBarVisibility="Auto"
                               ZoomMode="Disabled">
                     <Grid x:Name="GridHost" Margin="12,0,12,12" />
@@ -64,5 +79,59 @@
                               Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
             </Grid>
         </Border>
+
+        <!-- 新建 / 管理自建课程 -->
+        <ContentDialog x:Name="NewCourseDialog" Title="新建课程"
+                       PrimaryButtonText="保存" CloseButtonText="取消" DefaultButton="Primary"
+                       PrimaryButtonClick="OnSaveLocalCourse">
+            <ScrollViewer MaxHeight="520" Width="420">
+                <StackPanel Spacing="12">
+                    <TextBox x:Name="CourseNameBox" Header="课程名" PlaceholderText="必填，例如：大学物理" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0" x:Name="CourseTeacherBox" Header="教师（可选）" />
+                        <TextBox Grid.Column="1" x:Name="CourseRoomBox" Header="教室（可选）" />
+                    </Grid>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox Grid.Column="0" x:Name="CourseDayCombo" Header="星期"
+                                  HorizontalAlignment="Stretch" />
+                        <ComboBox Grid.Column="1" x:Name="CourseOddEvenCombo" Header="周次"
+                                  HorizontalAlignment="Stretch">
+                            <ComboBoxItem Content="每周" />
+                            <ComboBoxItem Content="单周" />
+                            <ComboBoxItem Content="双周" />
+                        </ComboBox>
+                    </Grid>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox Grid.Column="0" x:Name="CourseStartCombo" Header="开始节次"
+                                  HorizontalAlignment="Stretch" />
+                        <ComboBox Grid.Column="1" x:Name="CourseEndCombo" Header="结束节次"
+                                  HorizontalAlignment="Stretch" />
+                        <ComboBox Grid.Column="2" x:Name="CourseWeekStartCombo" Header="起始周"
+                                  HorizontalAlignment="Stretch" />
+                        <ComboBox Grid.Column="3" x:Name="CourseWeekEndCombo" Header="结束周"
+                                  HorizontalAlignment="Stretch" />
+                    </Grid>
+                    <InfoBar x:Name="CourseErrorBar" Severity="Warning" IsOpen="False" Title="无法保存" />
+
+                    <TextBlock Text="已添加的自建课程"
+                               Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,8,0,0" />
+                    <ListView x:Name="LocalCourseList" MaxHeight="200" SelectionMode="None" />
+                </StackPanel>
+            </ScrollViewer>
+        </ContentDialog>
     </Grid>
 </Page>

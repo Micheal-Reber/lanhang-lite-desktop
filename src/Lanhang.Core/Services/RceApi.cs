@@ -209,14 +209,21 @@ public sealed class RceApi
     public Task<string?> GetLdapTokenAsync(CancellationToken ct = default)
         => GetTokenStringAsync("/apps/getLdapToken", ct);
 
-    /// <summary>登录态探测：失败说明会话已失效</summary>
+    /// <summary>
+    /// 登录态探测：失败说明会话已失效。
+    ///
+    /// 用 `GET /user/get_image_token`（带 Cookie 走会话）判断 —— 实测有会话返回 10000、
+    /// 无会话返回 `10108 no login`，判别力明确。
+    /// 旧实现调 `/user/refreshUserByDel/{id}` 且不带 Cookie，服务端现对该路径的所有方法
+    /// 都回 `10010 http method not allowed`，会把正常会话误判成「登录成功但会话不可用」
+    /// （2026-12-12 实测确认）。
+    /// </summary>
     public async Task<bool> ProbeLoginAsync(CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(_session.UserId)) return false;
         try
         {
-            await GetResultAsync($"/user/refreshUserByDel/{_session.UserId}", withCookie: false, ct)
-                .ConfigureAwait(false);
+            await GetResultAsync("/user/get_image_token", withCookie: true, ct).ConfigureAwait(false);
             return true;
         }
         catch (ApiException)
