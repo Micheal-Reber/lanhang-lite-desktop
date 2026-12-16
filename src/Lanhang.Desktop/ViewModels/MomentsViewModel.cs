@@ -66,6 +66,7 @@ public sealed partial class MomentFeedItem : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LikeNamesVisible))]
     [NotifyPropertyChangedFor(nameof(LikeCountText))]
+    [NotifyPropertyChangedFor(nameof(HasLikes))]
     private int likeCount;
 
     [ObservableProperty]
@@ -74,6 +75,8 @@ public sealed partial class MomentFeedItem : ObservableObject
     private int commentCount;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LikeNamesVisible))]
+    [NotifyPropertyChangedFor(nameof(HasLikes))]
     private string likeNames = "";
 
     public bool HasLikes => LikeCount > 0 || !string.IsNullOrEmpty(LikeNames);
@@ -388,29 +391,38 @@ public sealed partial class MomentsViewModel : ObservableObject
     {
         if (item is null) return;
 
+        var wasLiked = item.LikedByMe;
+        var oldCount = item.LikeCount;
+        var oldNames = item.LikeNames;
+        var self = string.IsNullOrEmpty(_session.Name) ? "我" : _session.Name;
+
+        // 先落界面、再发请求：等网络回来才改状态会「点完一秒没反应」，手感像没点上
+        item.LikedByMe = !wasLiked;
+        item.LikeCount = Math.Max(0, oldCount + (wasLiked ? -1 : 1));
+        item.LikeNames = wasLiked ? TrimName(oldNames, self) : AppendName(oldNames, self);
+
         try
         {
-            if (item.LikedByMe)
-            {
-                await _moments.CancelLikeAsync(item.FeedId);
-                item.LikedByMe = false;
-                item.LikeCount = Math.Max(0, item.LikeCount - 1);
-                item.LikeNames = TrimName(item.LikeNames, _session.Name);
-            }
-            else
-            {
-                await _moments.LikeAsync(item.FeedId);
-                item.LikedByMe = true;
-                item.LikeCount += 1;
-                item.LikeNames = string.IsNullOrEmpty(item.LikeNames)
-                    ? _session.Name
-                    : item.LikeNames + "、" + _session.Name;
-            }
+            if (wasLiked) await _moments.CancelLikeAsync(item.FeedId);
+            else await _moments.LikeAsync(item.FeedId);
         }
         catch (Exception ex)
         {
+            // 服务端没成功就把乐观更新退回去，别让界面和服务端长期不一致
+            item.LikedByMe = wasLiked;
+            item.LikeCount = oldCount;
+            item.LikeNames = oldNames;
             ErrorMessage = $"点赞失败：{ex.Message}";
         }
+    }
+
+    private static string AppendName(string names, string self)
+    {
+        if (string.IsNullOrEmpty(names)) return self;
+
+        return names.Split('、', StringSplitOptions.RemoveEmptyEntries).Contains(self)
+            ? names
+            : names + "、" + self;
     }
 
     private static string TrimName(string names, string self)

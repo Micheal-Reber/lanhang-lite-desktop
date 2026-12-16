@@ -66,7 +66,7 @@
                 <ItemsControl ItemsSource="{x:Bind Item.Comments}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <TextBlock TextWrapping="Wrap" Margin="0,2"
+                            <TextBlock TextWrapping="Wrap" Margin="0,2" IsTextSelectionEnabled="True"
                                        Style="{StaticResource CaptionTextBlockStyle}">
                                 <Run Text="{Binding UserName}" FontWeight="SemiBold" />
                                 <Run Text="：" />
@@ -88,8 +88,18 @@
                          AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40" />
                 <Button Grid.Column="1" Content="发送" Click="OnSendCommentClick"
                         Style="{StaticResource AccentButtonStyle}" VerticalAlignment="Bottom" />
-                <Button Grid.Column="2" Content="{x:Bind Item.LikeButtonText, Mode=OneWay}"
-                        Click="OnLikeClick" VerticalAlignment="Bottom" />
+                <Button Grid.Column="2" Click="OnLikeClick" VerticalAlignment="Bottom"
+                        ToolTipService.ToolTip="赞 / 取消赞">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon Glyph="&#xE006;" FontSize="12"
+                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                  Visibility="{x:Bind Item.LikedByMe, Mode=OneWay, Converter={StaticResource InverseBoolToVisibility}}" />
+                        <FontIcon Glyph="&#xEB51;" FontSize="12"
+                                  Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                  Visibility="{x:Bind Item.LikedByMe, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{x:Bind Item.LikeButtonText, Mode=OneWay}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
             </Grid>
         </StackPanel>
     </ScrollViewer>

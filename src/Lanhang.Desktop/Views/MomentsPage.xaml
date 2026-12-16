@@ -10,6 +10,8 @@
         </Style>
         <Style x:Key="CommentLineStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
             <Setter Property="TextWrapping" Value="Wrap" />
+            <!-- 评论允许选中复制（对齐 Linux 端「正文与评论可选中复制」） -->
+            <Setter Property="IsTextSelectionEnabled" Value="True" />
         </Style>
     </Page.Resources>
 
@@ -141,11 +143,29 @@
                                     </ItemsControl>
                                 </StackPanel>
 
-                                <!-- 操作行 -->
+                                <!-- 操作行：赞 / 评论带图标，点赞状态一眼可见 -->
                                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
                                     <Button Content="详情" Click="OnDetailClick" Tag="{Binding}" />
-                                    <Button Content="{Binding LikeButtonText}" Click="OnLikeClick" Tag="{Binding}" />
-                                    <Button Content="{Binding CommentCountText}" Click="OnCommentClick" Tag="{Binding}" />
+                                    <Button Click="OnLikeClick" Tag="{Binding}"
+                                            ToolTipService.ToolTip="赞 / 取消赞">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <FontIcon Glyph="&#xE006;" FontSize="12"
+                                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                      Visibility="{Binding LikedByMe, Converter={StaticResource InverseBoolToVisibility}}" />
+                                            <FontIcon Glyph="&#xEB51;" FontSize="12"
+                                                      Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                                      Visibility="{Binding LikedByMe, Converter={StaticResource BoolToVisibility}}" />
+                                            <TextBlock Text="{Binding LikeButtonText}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Click="OnCommentClick" Tag="{Binding}"
+                                            ToolTipService.ToolTip="写评论">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <FontIcon Glyph="&#xE90A;" FontSize="12"
+                                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Text="{Binding CommentCountText}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
                                     <Button Content="删除" Click="OnDeleteClick" Tag="{Binding}"
                                             Visibility="{Binding IsOwn, Converter={StaticResource BoolToVisibility}}" />
                                 </StackPanel>
