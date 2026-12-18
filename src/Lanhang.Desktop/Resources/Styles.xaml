@@ -68,7 +68,9 @@
 
     <Style x:Key="PeriodNumberStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
         <Setter Property="HorizontalAlignment" Value="Center" />
-        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        <!-- 节次号加粗、用主文本色（对齐 Linux 端）：它是行头里最先被扫到的标识 -->
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
     </Style>
 
     <!-- ==================== 容器 ==================== -->
