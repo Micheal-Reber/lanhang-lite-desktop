@@ -45,31 +45,23 @@ public sealed partial class MomentDetailDialog : ContentDialog
         await _moments.ToggleLikeCommand.ExecuteAsync(Item);
     }
 
-    private async void OnImageTapped(object sender, TappedRoutedEventArgs e)
+    /// <summary>点图 → 大图查看器（同一动态的多图可左右翻页，← → 切换，Esc 关闭）</summary>
+    private void OnImageTapped(object sender, TappedRoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: string url } || string.IsNullOrWhiteSpace(url)) return;
+        if (sender is not FrameworkElement { Tag: string url }) return;
+        if (Item.MediaUrls.Count == 0) return;
 
-        var image = new Image
+        // 找出点的是这组图里的第几张，翻页从它开始
+        var index = 0;
+        for (var i = 0; i < Item.MediaUrls.Count; i++)
         {
-            Stretch = Stretch.Uniform,
-            MaxHeight = 560,
-            Source = new BitmapImage(new Uri(url)),
-        };
-
-        var dialog = new ContentDialog
-        {
-            Title = "查看图片",
-            Content = new ScrollViewer
+            if (Item.MediaUrls[i] == url)
             {
-                Content = image,
-                ZoomMode = ZoomMode.Enabled,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            },
-            CloseButtonText = "关闭",
-            XamlRoot = XamlRoot,
-        };
+                index = i;
+                break;
+            }
+        }
 
-        await dialog.ShowAsync();
+        new ImageViewerWindow(Item.MediaUrls, index).Activate();
     }
 }

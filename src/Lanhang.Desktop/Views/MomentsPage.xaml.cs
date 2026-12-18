@@ -230,38 +230,39 @@ public sealed partial class MomentsPage : Page
         await dialog.ShowAsync();
     }
 
-    /// <summary>点图 → 查看大图（ScrollViewer 自带缩放：Ctrl+滚轮 / 触控板捏合）</summary>
-    private async void OnImageTapped(object sender, TappedRoutedEventArgs e)
+    /// <summary>点图 → 大图查看器（同一动态的多图可左右翻页，← → 切换，Esc 关闭）</summary>
+    private void OnImageTapped(object sender, TappedRoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: string url } || string.IsNullOrWhiteSpace(url)) return;
+        if (sender is not FrameworkElement { Tag: string url } element || string.IsNullOrWhiteSpace(url)) return;
 
-        var image = new Image
+        // 多图九宫格里每个图片元素的 DataContext 是「图片 URL 字符串」本身，
+        // 不是动态对象；单图的 DataContext 才是动态。沿视觉树向上找所属动态。
+        var item = FindMomentItem(element);
+        var urls = item?.MediaUrls is { Count: > 0 } list ? list : new[] { url };
+
+        // 找出点的是这组图里的第几张，翻页从它开始
+        var index = 0;
+        for (var i = 0; i < urls.Count; i++)
         {
-            Stretch = Stretch.Uniform,
-            MaxHeight = 620,
-            Source = new BitmapImage(new Uri(url)),
-        };
+            if (urls[i] == url)
+            {
+                index = i;
+                break;
+            }
+        }
 
-        var scroll = new ScrollViewer
+        new ImageViewerWindow(urls, index).Activate();
+    }
+
+    private static MomentFeedItem? FindMomentItem(DependencyObject start)
+    {
+        var node = start;
+        while (node is not null)
         {
-            Content = image,
-            ZoomMode = ZoomMode.Enabled,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollMode = ScrollMode.Enabled,
-            VerticalScrollMode = ScrollMode.Enabled,
-            MinZoomFactor = 0.5f,
-            MaxZoomFactor = 4f,
-        };
+            if (node is FrameworkElement { DataContext: MomentFeedItem item }) return item;
+            node = VisualTreeHelper.GetParent(node);
+        }
 
-        var dialog = new ContentDialog
-        {
-            Title = "查看图片",
-            Content = scroll,
-            CloseButtonText = "关闭",
-            XamlRoot = XamlRoot,
-        };
-
-        await dialog.ShowAsync();
+        return null;
     }
 }

@@ -141,6 +141,8 @@ public static class ScheduleGridRenderer
             {
                 Text = PeriodClock.StartText(p + 1) ?? "",
                 Style = Res("TimeLabelStyle"),
+                // 时间比节次号小一号（对齐 Linux 端）：行头的主次关系是「节次 > 时间」
+                FontSize = 10,
             });
 
             Grid.SetColumn(stack, 0);
@@ -222,11 +224,12 @@ public static class ScheduleGridRenderer
         return string.Join("\n", parts);
     }
 
-    /// <summary>左侧 3px 课程色条 + 课程名 + 教室</summary>
+    /// <summary>左侧 7px 课程色条（可见 5px）+ 课程名 + 教室</summary>
     private static Grid BuildCourseContent(Block block)
     {
         var root = new Grid();
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3) });
+        // 7px 列扣掉左 2px 空隙后可见 5px；原先 3px 列只剩 1px，看起来是一根发丝线
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(7) });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         var bar = new Border

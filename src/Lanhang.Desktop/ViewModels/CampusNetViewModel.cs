@@ -30,10 +30,12 @@ public sealed partial class CampusNetViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsOffline))]
+    [NotifyPropertyChangedFor(nameof(CanConnect))]
     private bool isOnline;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsInteractive))]
+    [NotifyPropertyChangedFor(nameof(CanConnect))]
     private bool isBusy;
 
     [ObservableProperty]
@@ -68,6 +70,9 @@ public sealed partial class CampusNetViewModel : ObservableObject
         _api = api;
         _session = session;
         _credentials = credentials;
+
+        // 认证/注销的原始响应打到诊断输出，出问题时能直接判断服务端回了什么
+        _api.Log = msg => System.Diagnostics.Debug.WriteLine($"[campusnet] {msg}");
 
         account = session.Username;
         password = credentials.LoadPassword() ?? "";
@@ -251,19 +256,52 @@ public sealed partial class CampusNetViewModel : ObservableObject
             if (string.IsNullOrEmpty(_acId)) _acId = "1";
 
             await _api.LogoutAsync(sessionUser, _ip, _acId);
-            ApplyStatus(await _api.StatusAsync());
+
+            // 注销在服务端是异步生效的：先按「已下线」刷新界面，避免点完仍然显示「已认证」，
+            // 再以真实状态为准；rad_user_info 可能还要一两秒才变，最多确认三次
+            ApplyStatus(new Lanhang.Core.Models.NetStatus(false));
+            StatusTitle = "正在下线…";
+
+            for (var i = 0; i < 3; i++)
+            {
+                var status = await _api.StatusAsync();
+                ApplyStatus(status);
+                if (!status.Online) return;
+
+                await Task.Delay(700);
+            }
+
+            IsOnline = false;
+            StatusTitle = "已断开连接";
+            StatusDetail = _ip is null ? "点「连接校园网」重新认证" : $"本机 {_ip} · 点「连接校园网」重新认证";
+            ErrorMessage = "注销请求已提交，但门户暂时仍显示在线，过一会儿点刷新再看";
         }
         catch (ApiException ex)
         {
             ErrorMessage = ex.Message;
+            await RefreshQuietlyAsync();
         }
         catch (Exception ex)
         {
             ErrorMessage = $"下线失败：{ex.Message}";
+            await RefreshQuietlyAsync();
         }
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    /// <summary>注销失败后也把界面拉回服务端真实状态，避免与门户长期不一致</summary>
+    private async Task RefreshQuietlyAsync()
+    {
+        try
+        {
+            ApplyStatus(await _api.StatusAsync());
+        }
+        catch
+        {
+            // 状态也查不到就保持原样，错误文案已经给出
         }
     }
 

@@ -58,6 +58,23 @@ bash publish.sh
 > `publish.sh` 通过环境变量 `DOTNET` 指定 dotnet 路径（默认取本机 `E:/dev/dotnet8/dotnet.exe`）。
 > 脚本刻意不删旧目录（每次输出到 `dist/<时间戳>/`），出错时能回滚上一个版本。
 
+## 安装包
+
+发布产物可以用 Inno Setup 打成一个安装包 exe（自带 .NET 与 Windows App SDK，安装即用）：
+
+```bash
+bash publish.sh
+bash installer/build-installer.sh          # 默认取 dist/ 下最新目录、版本 1.0.0
+```
+
+产物 `dist/LanhangLite-Setup-<版本>.exe`：
+
+- 向导里可自由选择安装目录（默认当前用户目录、免管理员；也可切换「为所有用户」装到 Program Files）
+- 可选桌面快捷方式、开始菜单项与标准卸载程序
+- WebView2 的运行时数据写入 `%LOCALAPPDATA%\LanhangLite\WebView2`，装到任何目录（含只读的 Program Files）都能正常打开办事大厅 / 赣青二课
+
+需要 Inno Setup 6（`ISCC.exe`，可用环境变量 `ISCC` 指定路径，默认 `D:/软件/InnoSetup/ISCC.exe`）。
+
 ## 已实现
 
 - 登录（RSA/PKCS#1 加密密码）、登录态持久化、退出登录

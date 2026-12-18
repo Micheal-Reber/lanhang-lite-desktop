@@ -259,6 +259,8 @@ public sealed class CampusNetApi
 
     public async Task<string> LogoutAsync(string sessionUser, string ip, string acId, CancellationToken ct = default)
     {
+        Log?.Invoke($"logout: user={sessionUser} ip={ip} ac_id={acId}");
+
         var root = await CallAsync("/cgi-bin/srun_portal", new Dictionary<string, string>
         {
             ["action"] = "logout",
@@ -268,7 +270,13 @@ public sealed class CampusNetApi
         }, ct).ConfigureAwait(false);
 
         var error = Str(root, "error") ?? "";
-        if (error != "ok") throw new ApiException(-1, ErrorText(error, root));
+        if (error != "ok")
+        {
+            Log?.Invoke($"logout 被拒：error={error} body={root.GetRawText()}");
+            throw new ApiException(-1, ErrorText(error, root));
+        }
+
+        Log?.Invoke($"logout ok: {Str(root, "suc_msg")}");
         return Str(root, "suc_msg") ?? "";
     }
 

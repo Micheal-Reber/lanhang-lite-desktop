@@ -81,7 +81,16 @@ public sealed partial class WebAppWindow : Window
 
         try
         {
-            await Browser.EnsureCoreWebView2Async();
+            // WebView2 的运行时数据目录默认在 exe 旁边，装到 Program Files 后不可写会直接初始化失败；
+            // 统一放到 %LOCALAPPDATA%\LanhangLite\WebView2，安装到任意目录都可用
+            var userData = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "LanhangLite",
+                "WebView2");
+            System.IO.Directory.CreateDirectory(userData);
+
+            var environment = await CoreWebView2Environment.CreateWithOptionsAsync(null, userData, null);
+            await Browser.EnsureCoreWebView2Async(environment);
             ConfigureCore(workbench);
 
             string target;

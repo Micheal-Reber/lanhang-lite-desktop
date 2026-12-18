@@ -433,7 +433,8 @@ public sealed partial class FloatingScheduleWindow : Window
             var span = Math.Max(1, endMinute - startMinute);
             var remain = Math.Max(0, endMinute - minutes);
 
-            StageText.Text = "正在上课";
+            // 状态行顺带给出当天课程节数（对齐 Linux 端）
+            StageText.Text = $"正在上课 · 共 {blocks.Count} 节";
             TitleText.Text = WithRoom(current);
             DetailText.Text = $"{PeriodClock.StartText(current.Start)}-{PeriodClock.EndText(current.End)} · 还剩 {remain} 分钟";
             CourseProgress.Value = Math.Clamp((minutes - startMinute) / (double)span, 0, 1);
@@ -457,14 +458,14 @@ public sealed partial class FloatingScheduleWindow : Window
             var diff = PeriodClock.StartMinute(next.Start) - minutes;
             var when = diff < 60 ? $"{diff} 分钟后" : PeriodClock.StartText(next.Start) ?? "";
 
-            StageText.Text = "下一节";
+            StageText.Text = $"下一节 · 共 {blocks.Count} 节";
             TitleText.Text = WithRoom(next);
             DetailText.Text = $"{PeriodClock.RangeText(next.Start, next.End)} · {when}";
             CourseProgress.Value = 0;
             return;
         }
 
-        StageText.Text = "今天";
+        StageText.Text = $"今天 · 共 {blocks.Count} 节课";
         TitleText.Text = "今天的课结束了";
         DetailText.Text = $"今天共 {blocks.Count} 节课";
         CourseProgress.Value = 0;
@@ -505,7 +506,11 @@ public sealed partial class FloatingScheduleWindow : Window
             }
         }
 
-        StageText.Text = "明天";
+        StageText.Text = blocks.Count > 0
+            ? $"明天 · 共 {blocks.Count} 节 · 今天没课"
+            : week.Value == todayWeek
+                ? "今天没有课 · 明天也没有课"
+                : "明天 · 数据加载中";
         CourseProgress.Value = 0;
 
         if (blocks.Count == 0)
