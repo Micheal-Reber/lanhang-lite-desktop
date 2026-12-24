@@ -88,6 +88,20 @@ public sealed class RceApi
     public Task<StaffDetail?> StaffDetailAsync(string staffId, CancellationToken ct = default)
         => GetAsync<StaffDetail>("/staffs/" + Uri.EscapeDataString(staffId), ct);
 
+    /// <summary>个人资料隐私权限；调用失败时 UI 必须按隐藏电话和邮箱处理。</summary>
+    public Task<UserStatus?> UserStatusAsync(string staffId, CancellationToken ct = default)
+        => GetAsync<UserStatus>("/user/getUserStatusById/" + Uri.EscapeDataString(staffId), ct);
+
+    /// <summary>当前查看者身份：result 为 "0" 表示学生，其它值表示教职工。</summary>
+    public Task<string?> UserWorkAsync(CancellationToken ct = default)
+        => GetTokenStringAsync("/user/getUserWork", ct);
+
+    public Task<CompanyInfo?> CompanyAsync(string companyId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(companyId)) return Task.FromResult<CompanyInfo?>(null);
+        return GetAsync<CompanyInfo>("/companies/" + Uri.EscapeDataString(companyId), ct);
+    }
+
     public async Task<List<StaffInfo>> StaffsBatchAsync(IReadOnlyList<string> ids, CancellationToken ct = default)
     {
         var payload = new JsonObject();
@@ -185,19 +199,20 @@ public sealed class RceApi
         var info = element.Value.Deserialize<LoginInfo>(RceJson.Options)
                    ?? throw new ApiException(-1, "登录响应解析失败");
 
-        _session.Token = info.Token ?? "";
-        _session.UserId = info.Staff?.Id ?? "";
-        _session.Name = info.Staff?.Name ?? "";
-        _session.Username = username;
-        _session.AvatarUrl = info.Staff?.PortraitBigUrl ?? info.Staff?.PortraitUrl ?? "";
-        // 发布工作圈动态要带 org_ids（= 所属公司）
-        _session.CompanyId = info.Staff?.CompanyId ?? "";
-        _session.AvatarFetchedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-
-        if (string.IsNullOrEmpty(_session.Token))
+        if (string.IsNullOrEmpty(info.Token))
         {
             throw new ApiException(-1, "登录成功但没有拿到 token");
         }
+
+        // 将登录字段合并成一次 store.json 写入，避免在 UI 请求返回后连续同步落盘。
+        _session.SetLoginState(
+            info.Token,
+            info.Staff?.Id ?? "",
+            info.Staff?.Name ?? "",
+            username,
+            info.Staff?.PortraitBigUrl ?? info.Staff?.PortraitUrl ?? "",
+            info.Staff?.CompanyId ?? "",
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
         return info;
     }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -47,13 +48,23 @@ public sealed class AppStore
 
     private void Flush()
     {
+        var tempPath = _path + ".tmp";
         try
         {
-            File.WriteAllText(_path, _root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(tempPath, _root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(tempPath, _path, overwrite: true);
         }
         catch
         {
             // 磁盘满/权限问题：静默失败，和 SharedPreferences.apply() 的语义一致
+            try
+            {
+                if (File.Exists(tempPath)) File.Delete(tempPath);
+            }
+            catch
+            {
+                // 清理临时文件失败不覆盖原始写入错误。
+            }
         }
     }
 
@@ -124,6 +135,34 @@ public sealed class AppStore
         lock (_lock)
         {
             _root[key] = value;
+            Flush();
+        }
+    }
+
+    /// <summary>一次性写入一组字符串值，避免登录态更新时反复序列化整份文件。</summary>
+    public void SetMany(IEnumerable<KeyValuePair<string, string>> values)
+    {
+        lock (_lock)
+        {
+            foreach (var (key, value) in values)
+            {
+                _root[key] = value;
+            }
+
+            Flush();
+        }
+    }
+
+    /// <summary>一次性移除一组键，避免退出登录时重复重写文件。</summary>
+    public void RemoveMany(IEnumerable<string> keys)
+    {
+        lock (_lock)
+        {
+            foreach (var key in keys)
+            {
+                _root.Remove(key);
+            }
+
             Flush();
         }
     }

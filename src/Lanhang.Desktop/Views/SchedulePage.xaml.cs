@@ -7,7 +7,9 @@ using Lanhang.Core.Domain;
 using Lanhang.Core.Models;
 using Lanhang.Core.Services;
 using Lanhang.Desktop.Helpers;
+using Lanhang.Desktop.Services;
 using Lanhang.Desktop.ViewModels;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -28,16 +30,40 @@ public sealed partial class SchedulePage : Page
     private bool _loaded;
     private double _lastWidth = -1;
     private double _lastHeight = -1;
+    private readonly DispatcherQueueTimer? _resizeTimer;
 
     public SchedulePage(ScheduleViewModel viewModel)
     {
         ViewModel = viewModel;
         InitializeComponent();
 
+        // 拖动窗口时会连续触发 SizeChanged；合并成停顿后的最后一次重绘，
+        // 避免每个中间尺寸都销毁并重建整张课表控件树。
+        var dispatcher = DispatcherQueue.GetForCurrentThread();
+        if (dispatcher is not null)
+        {
+            _resizeTimer = dispatcher.CreateTimer();
+            _resizeTimer.Interval = TimeSpan.FromMilliseconds(80);
+            _resizeTimer.Tick += (_, _) => RedrawGrid(force: false);
+        }
+
         ViewModel.GridInvalidated += (_, _) => RedrawGrid(force: true);
 
         // 窗口尺寸变化时重算列宽/行高：网格跟随窗口缩放，而不是固定尺寸让用户拖滚动条
-        GridScroller.SizeChanged += (_, _) => RedrawGrid(force: false);
+        GridScroller.SizeChanged += (_, _) =>
+        {
+            if (_resizeTimer is null)
+            {
+                RedrawGrid(force: false);
+                return;
+            }
+
+            _resizeTimer.Stop();
+            _resizeTimer.Start();
+        };
+
+        Unloaded += (_, _) => _resizeTimer?.Stop();
+        Unloaded += (_, _) => ViewModel.CancelPendingOperations();
 
         Loaded += OnLoaded;
     }
@@ -47,6 +73,8 @@ public sealed partial class SchedulePage : Page
     /// <summary>按 ScrollViewer 的当前视口重画网格（减去 GridHost 的左右/下边距）</summary>
     private void RedrawGrid(bool force)
     {
+        _resizeTimer?.Stop();
+
         var width = Math.Max(0, GridScroller.ActualWidth - 24);
         var height = Math.Max(0, GridScroller.ActualHeight - 12);
 
@@ -58,7 +86,9 @@ public sealed partial class SchedulePage : Page
 
         _lastWidth = width;
         _lastHeight = height;
+        var renderStartedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         ScheduleGridRenderer.Render(GridHost, ViewModel.Days, width, height);
+        PerformanceProbe.RecordElapsed("schedule.grid.render", renderStartedAt);
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)

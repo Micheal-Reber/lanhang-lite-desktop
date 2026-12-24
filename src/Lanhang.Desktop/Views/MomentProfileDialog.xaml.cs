@@ -1,6 +1,8 @@
+using System;
 using Lanhang.Desktop.ViewModels;
-
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 
 namespace Lanhang.Desktop.Views;
 
@@ -12,15 +14,27 @@ namespace Lanhang.Desktop.Views;
 /// </summary>
 public sealed partial class MomentProfileDialog : ContentDialog
 {
-    public MomentProfileDialog(MomentProfileViewModel viewModel)
+    private readonly MomentUserPostsViewModel _postsViewModel;
+
+    public MomentProfileDialog(MomentProfileViewModel viewModel, MomentUserPostsViewModel postsViewModel)
     {
         ViewModel = viewModel;
+        _postsViewModel = postsViewModel;
         InitializeComponent();
+        Closing += (_, _) => ViewModel.CancelPendingOperations();
     }
 
     public MomentProfileViewModel ViewModel { get; }
 
     /// <summary>头像加载失败（URL 失效 / 不在校园网）就退回姓名首字，不要留一个空白圆</summary>
-    private void OnAvatarFailed(object sender, Microsoft.UI.Xaml.ExceptionRoutedEventArgs e) =>
+    private void OnAvatarFailed(object sender, ExceptionRoutedEventArgs e) =>
         ViewModel.AvatarUrl = "";
+
+    private void OnPersonalPostsClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.CanShowPosts)
+        {
+            MomentUserPostsWindow.OpenFor(_postsViewModel, ViewModel.UserId, ViewModel.DisplayName);
+        }
+    }
 }

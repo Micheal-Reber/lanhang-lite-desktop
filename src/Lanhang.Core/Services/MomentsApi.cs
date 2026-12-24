@@ -182,11 +182,11 @@ public sealed class MomentsApi
     /// 指定用户的时间线（「我的动态」/ 他人主页）。
     /// 官方端点是 `GET /timeline/{userId}?from_feed_id=&size=`，响应结构与全局时间线一致。
     /// </summary>
-    public Task<List<string>> GetUserTimeLineAsync(string userId, string? fromFeedId,
+    public Task<List<string>> GetUserTimeLineAsync(string userId, string? fromFeedId, int size = 10,
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(userId)) return Task.FromResult(new List<string>());
-        return FetchTimeLineAsync(fromFeedId, 10, allowAuthRetry: true, ct, userId);
+        return FetchTimeLineAsync(fromFeedId, size, allowAuthRetry: true, ct, userId);
     }
 
     /// <summary>单条动态（详情页 / 评论回刷）</summary>

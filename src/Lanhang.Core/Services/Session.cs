@@ -223,17 +223,36 @@ public sealed class Session
 
     public bool IsLoggedIn => !string.IsNullOrEmpty(Token);
 
+    /// <summary>登录成功后一次写入完整会话快照，避免多次同步重写 store.json。</summary>
+    public void SetLoginState(string token, string userId, string name, string username,
+        string avatarUrl, string companyId, long avatarFetchedAt)
+    {
+        _store.SetMany(new Dictionary<string, string>
+        {
+            [Keys.Token] = token,
+            [Keys.UserId] = userId,
+            [Keys.Name] = name,
+            [Keys.Username] = username,
+            [Keys.AvatarUrl] = avatarUrl,
+            ["companyId"] = companyId,
+            [Keys.AvatarFetchedAt] = avatarFetchedAt.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        });
+    }
+
     public void Clear()
     {
         // 设备号、主题、语言不清：它们不属于「会话」
-        _store.Remove(Keys.Username);
-        _store.Remove(Keys.Name);
-        _store.Remove(Keys.UserId);
-        _store.Remove(Keys.Token);
-        _store.Remove(Keys.LdapToken);
-        _store.Remove(Keys.AvatarUrl);
-        _store.Remove(Keys.AvatarFetchedAt);
-        _store.Remove(Keys.ScheduleUrl);
-        _store.Remove(Keys.GradesUrl);
+        _store.RemoveMany(new[]
+        {
+            Keys.Username,
+            Keys.Name,
+            Keys.UserId,
+            Keys.Token,
+            Keys.LdapToken,
+            Keys.AvatarUrl,
+            Keys.AvatarFetchedAt,
+            Keys.ScheduleUrl,
+            Keys.GradesUrl,
+        });
     }
 }

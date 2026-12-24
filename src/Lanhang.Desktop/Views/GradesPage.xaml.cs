@@ -18,6 +18,7 @@ public sealed partial class GradesPage : Page
         ViewModel = viewModel;
         InitializeComponent();
         Loaded += OnLoaded;
+        Unloaded += (_, _) => ViewModel.CancelPendingOperations();
     }
 
     public GradesViewModel ViewModel { get; }

@@ -135,7 +135,7 @@ public sealed partial class WebAppWindow : Window
             core.WebResourceRequested += (_, args) =>
             {
                 if (!Uri.TryCreate(args.Request.Uri, UriKind.Absolute, out var uri)) return;
-                if (!uri.Host.EndsWith("nchu.edu.cn", StringComparison.OrdinalIgnoreCase)) return;
+                if (!WorkbenchPreflight.IsAllowedSchoolUri(uri)) return;
 
                 var headers = args.Request.Headers;
                 headers.SetHeader("User-Agent", LanhangHttp.UserAgent);
@@ -148,7 +148,18 @@ public sealed partial class WebAppWindow : Window
             };
         }
 
-        core.NavigationStarting += (_, _) => LoadingOverlay.Visibility = Visibility.Visible;
+        core.NavigationStarting += (_, args) =>
+        {
+            if (workbench && !WorkbenchPreflight.IsAllowedSchoolUri(args.Uri))
+            {
+                args.Cancel = true;
+                LoadingOverlay.Visibility = Visibility.Collapsed;
+                ShowError("办事大厅尝试跳转到非学校 HTTPS 域名，已阻止该跳转。");
+                return;
+            }
+
+            LoadingOverlay.Visibility = Visibility.Visible;
+        };
         core.NavigationCompleted += (_, args) =>
         {
             LoadingOverlay.Visibility = Visibility.Collapsed;

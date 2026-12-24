@@ -17,6 +17,7 @@ public sealed partial class MomentSearchDialog : ContentDialog
         InitializeComponent();
 
         Opened += (_, _) => QueryBox.Focus(FocusState.Programmatic);
+        Closing += (_, _) => ViewModel.CancelPendingOperations();
     }
 
     public MomentSearchViewModel ViewModel { get; }
