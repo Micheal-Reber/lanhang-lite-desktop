@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -41,6 +42,7 @@ public sealed partial class MomentSearchViewModel : ObservableObject
     private readonly MomentFilterService _filter;
     private readonly RceApi _rce;
     private readonly Session _session;
+    private readonly CancellationTokenSource _dialogLifetime = new();
 
     /// <summary>已经翻到的时间线游标（最后一条 feed_id）</summary>
     private string? _cursor;
@@ -90,6 +92,8 @@ public sealed partial class MomentSearchViewModel : ObservableObject
     public bool HasStatus => !string.IsNullOrEmpty(StatusText);
 
     public bool ShowEmptyState => !IsBusy && IsEmpty && Results.Count == 0 && !string.IsNullOrEmpty(Query);
+
+    public void CancelPendingOperations() => _dialogLifetime.Cancel();
 
     [RelayCommand]
     private async Task SearchAsync()
@@ -142,13 +146,17 @@ public sealed partial class MomentSearchViewModel : ObservableObject
         {
             try
             {
-                foreach (var staff in await _rce.StaffsBatchAsync(ids))
+                foreach (var staff in await _rce.StaffsBatchAsync(ids, _dialogLifetime.Token))
                 {
                     if (!string.IsNullOrEmpty(staff.Id))
                     {
                         names[staff.Id] = string.IsNullOrWhiteSpace(staff.Name) ? "同学" : staff.Name;
                     }
                 }
+            }
+            catch (OperationCanceledException) when (_dialogLifetime.IsCancellationRequested)
+            {
+                throw;
             }
             catch
             {
@@ -187,7 +195,7 @@ public sealed partial class MomentSearchViewModel : ObservableObject
 
             while (_scanned < _depth)
             {
-                var feedIds = await _moments.GetTimeLineAsync(_cursor, BatchSize);
+                var feedIds = await _moments.GetTimeLineAsync(_cursor, BatchSize, _dialogLifetime.Token);
                 if (feedIds.Count == 0)
                 {
                     CanSearchDeeper = false;
@@ -197,7 +205,7 @@ public sealed partial class MomentSearchViewModel : ObservableObject
                 _cursor = feedIds[^1];
                 _scanned += feedIds.Count;
 
-                var feeds = await _moments.GetFeedsAsync(feedIds);
+                var feeds = await _moments.GetFeedsAsync(feedIds, _dialogLifetime.Token);
                 foreach (var feed in feeds)
                 {
                     var text = FeedContentParser.Text(feed.Content);
@@ -223,6 +231,9 @@ public sealed partial class MomentSearchViewModel : ObservableObject
             StatusText = Results.Count > 0
                 ? $"已翻 {_scanned} 条，命中 {Results.Count} 条"
                 : $"已翻 {_scanned} 条，没有匹配";
+        }
+        catch (OperationCanceledException) when (_dialogLifetime.IsCancellationRequested)
+        {
         }
         catch (Exception ex)
         {

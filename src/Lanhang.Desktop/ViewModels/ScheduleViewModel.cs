@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -22,6 +23,7 @@ public sealed partial class ScheduleViewModel : ObservableObject
     private readonly ScheduleRepository _repository;
     private readonly ScheduleWeek _week;
     private readonly LocalCourseStore _localCourses;
+    private readonly CancellationTokenSource _pageLifetime = new();
 
     [ObservableProperty]
     private string weekTitle = "课表";
@@ -66,6 +68,8 @@ public sealed partial class ScheduleViewModel : ObservableObject
 
     public bool IsInteractive => !IsBusy;
 
+    public void CancelPendingOperations() => _pageLifetime.Cancel();
+
     private static IReadOnlyList<IReadOnlyList<Block>> EmptyDays() =>
         Enumerable.Range(0, 7).Select(_ => (IReadOnlyList<Block>)Array.Empty<Block>()).ToArray();
 
@@ -87,9 +91,13 @@ public sealed partial class ScheduleViewModel : ObservableObject
         // 2) 再拉当前周（网络慢也不挡着缓存显示）
         try
         {
-            var fresh = await _repository.FetchAsync(null);
+            var fresh = await _repository.FetchAsync(null, _pageLifetime.Token);
             Apply(fresh);
             ErrorMessage = null;
+        }
+        catch (OperationCanceledException) when (_pageLifetime.IsCancellationRequested)
+        {
+            // 离开页面后取消刷新，不把导航当作错误显示。
         }
         catch (Exception ex)
         {
@@ -210,9 +218,12 @@ public sealed partial class ScheduleViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            Data = await _repository.FetchAsync(Week);
+            Data = await _repository.FetchAsync(Week, _pageLifetime.Token);
             ErrorMessage = null;
             Rebuild();
+        }
+        catch (OperationCanceledException) when (_pageLifetime.IsCancellationRequested)
+        {
         }
         catch (Exception ex)
         {
@@ -238,10 +249,13 @@ public sealed partial class ScheduleViewModel : ObservableObject
         {
             // 有缓存先出（翻周不转圈），没有才请求
             var cached = _repository.TryLoadCached(week);
-            Data = cached ?? await _repository.FetchAsync(week);
+            Data = cached ?? await _repository.FetchAsync(week, _pageLifetime.Token);
             Week = week;
             ErrorMessage = null;
             Rebuild();
+        }
+        catch (OperationCanceledException) when (_pageLifetime.IsCancellationRequested)
+        {
         }
         catch (Exception ex)
         {

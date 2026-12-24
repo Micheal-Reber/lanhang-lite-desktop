@@ -83,18 +83,21 @@
                       BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="80" />
-                        <ColumnDefinition Width="80" />
-                        <ColumnDefinition Width="100" />
+                        <ColumnDefinition Width="72" />
+                        <ColumnDefinition Width="104" />
+                        <ColumnDefinition Width="184" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="课程" Style="{StaticResource HintTextStyle}"
                                VerticalAlignment="Center" />
                     <TextBlock Grid.Column="1" Text="学分" Style="{StaticResource HintTextStyle}"
                                VerticalAlignment="Center" HorizontalAlignment="Right" />
                     <TextBlock Grid.Column="2" Text="成绩" Style="{StaticResource HintTextStyle}"
-                               VerticalAlignment="Center" HorizontalAlignment="Right" />
-                    <TextBlock Grid.Column="3" Text="性质" Style="{StaticResource HintTextStyle}"
-                               VerticalAlignment="Center" HorizontalAlignment="Right" />
+                               VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    <Border Grid.Column="3" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                            BorderThickness="1,0,0,0" Padding="12,0,0,0">
+                        <TextBlock Text="课程性质" Style="{StaticResource HintTextStyle}"
+                                   VerticalAlignment="Center" />
+                    </Border>
                 </Grid>
 
                 <ListView Grid.Row="1" SelectionMode="None" IsItemClickEnabled="False"
@@ -111,9 +114,9 @@
                             <Grid Height="40">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="80" />
-                                    <ColumnDefinition Width="80" />
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="72" />
+                                    <ColumnDefinition Width="104" />
+                                    <ColumnDefinition Width="184" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Text="{Binding CourseName}"
                                            Style="{StaticResource BodyTextBlockStyle}"
@@ -122,12 +125,19 @@
                                            Style="{StaticResource BodyTextBlockStyle}"
                                            VerticalAlignment="Center" HorizontalAlignment="Right" />
                                 <TextBlock Grid.Column="2" Text="{Binding ScoreText}"
-                                           Style="{StaticResource BodyTextBlockStyle}"
-                                           VerticalAlignment="Center" HorizontalAlignment="Right" />
-                                <TextBlock Grid.Column="3" Text="{Binding Kind}"
-                                           Style="{StaticResource CellSubtitleStyle}"
-                                           VerticalAlignment="Center" HorizontalAlignment="Right"
-                                           TextTrimming="CharacterEllipsis" />
+                                           Style="{StaticResource BodyStrongTextBlockStyle}"
+                                           Foreground="{Binding NumericScore, Converter={StaticResource GradeScoreForeground}}"
+                                           VerticalAlignment="Center" HorizontalAlignment="Center"
+                                           AutomationProperties.Name="{Binding ScoreText}" />
+                                <Border Grid.Column="3" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                        BorderThickness="1,0,0,0" Padding="12,0,0,0">
+                                    <Border Style="{StaticResource GradeNatureBadgeStyle}"
+                                            ToolTipService.ToolTip="{Binding Kind}">
+                                        <TextBlock Text="{Binding Kind}"
+                                                   Style="{StaticResource CellSubtitleStyle}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </Border>
+                                </Border>
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>

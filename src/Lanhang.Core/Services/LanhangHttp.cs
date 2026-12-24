@@ -1,4 +1,5 @@
 using System.Text;
+using System.Diagnostics;
 
 namespace Lanhang.Core.Services;
 
@@ -68,9 +69,13 @@ public sealed class LanhangHttp
     /// <summary>调试日志出口（接 UI 的日志面板 / 控制台）</summary>
     public Action<string>? Log { get; set; }
 
+    /// <summary>隐私最小化的性能出口：方法、主机、状态码与耗时，不含 URL 路径或响应正文。</summary>
+    public Action<string>? PerformanceLog { get; set; }
+
     public Task<HttpResult> GetAsync(string url, bool withCookie = true,
-        IReadOnlyDictionary<string, string>? headers = null, CancellationToken ct = default)
-        => SendAsync(HttpMethod.Get, url, null, withCookie, headers, ct);
+        IReadOnlyDictionary<string, string>? headers = null, CancellationToken ct = default,
+        Func<Uri, bool>? canFollowRedirect = null)
+        => SendAsync(HttpMethod.Get, url, null, withCookie, headers, ct, canFollowRedirect);
 
     public Task<HttpResult> PostJsonAsync(string url, string json, bool withCookie = true,
         IReadOnlyDictionary<string, string>? headers = null, CancellationToken ct = default)
@@ -86,8 +91,11 @@ public sealed class LanhangHttp
         string? json,
         bool withCookie,
         IReadOnlyDictionary<string, string>? headers,
-        CancellationToken ct)
+        CancellationToken ct,
+        Func<Uri, bool>? canFollowRedirect = null)
     {
+        var startedAt = Stopwatch.GetTimestamp();
+        var requestMethod = method.Method;
         var uri = new Uri(url);
         var body = json;
 
@@ -141,6 +149,11 @@ public sealed class LanhangHttp
             if (status is >= 300 and < 400 && response.Headers.Location is { } location)
             {
                 var next = location.IsAbsoluteUri ? location : new Uri(uri, location);
+                if (canFollowRedirect is not null && !canFollowRedirect(next))
+                {
+                    throw new ApiException(-1, "重定向目标不在允许的学校域名内，已停止发送会话信息");
+                }
+
                 Log?.Invoke($"REDIRECT {status} {uri} -> {next}");
                 uri = next;
                 method = HttpMethod.Get;
@@ -150,6 +163,8 @@ public sealed class LanhangHttp
 
             var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             Log?.Invoke($"{status} {uri} ({text.Length} bytes)");
+            PerformanceLog?.Invoke(
+                $"{requestMethod} {uri.Host} status={status} elapsedMs={Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds:0.0}");
             return new HttpResult(status, text, uri);
         }
 

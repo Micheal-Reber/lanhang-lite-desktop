@@ -52,6 +52,8 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        PerformanceProbe.BeginStartup();
+
         // 单实例：已经有一个在跑时，第二次双击不该再开一个窗口（托盘会出现两个图标）
         if (!TryBecomePrimaryInstance())
         {
@@ -65,12 +67,18 @@ public partial class App : Application
             ConfigureServices(collection);
             _services = collection.BuildServiceProvider();
 
+            if (PerformanceProbe.Enabled)
+            {
+                _services.GetRequiredService<LanhangHttp>().PerformanceLog = PerformanceProbe.RecordNetwork;
+            }
+
             var startHidden = Environment.GetCommandLineArgs()
                 .Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
 
             var window = _services.GetRequiredService<MainWindow>();
             MainWindowRef = window;
             window.Activate();
+            PerformanceProbe.Mark("window.activated");
 
             // 开机自启时不弹窗：托盘常驻即可，用户点图标再出来
             if (startHidden)
@@ -80,6 +88,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
+            PerformanceProbe.Mark("startup.failed");
             // 启动阶段失败一定要让用户看见，否则就是「双击没反应」
             CrashLog.Write("OnLaunched", ex);
             ShowFatal(ex);
@@ -175,6 +184,7 @@ public partial class App : Application
         services.AddTransient<CampusNetViewModel>();
         services.AddTransient<MomentsViewModel>();
         services.AddTransient<MomentProfileViewModel>();
+        services.AddTransient<MomentUserPostsViewModel>();
         services.AddTransient<MomentMessagesViewModel>();
         services.AddTransient<MomentsFilterViewModel>();
         services.AddTransient<MomentSearchViewModel>();

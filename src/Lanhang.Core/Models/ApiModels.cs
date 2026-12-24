@@ -94,7 +94,12 @@ public sealed class StaffDetail
     [JsonPropertyName("email")] public string? Email { get; set; }
     [JsonPropertyName("mobile")] public string? Mobile { get; set; }
     [JsonPropertyName("tel")] public string? Tel { get; set; }
+    [JsonPropertyName("company_id")] public string? CompanyId { get; set; }
+    [JsonPropertyName("duty_name")] public string? DutyName { get; set; }
     [JsonPropertyName("org")] public string? Org { get; set; }
+    [JsonPropertyName("userOrgencode")] public string? UserOrgencode { get; set; }
+    [JsonPropertyName("extra")] public string? Extra { get; set; }
+    [JsonPropertyName("orgs_info")] public List<StaffOrganizationInfo>? Organizations { get; set; }
     [JsonPropertyName("officename")] public string? OfficeName { get; set; }
     [JsonPropertyName("classTeacherUsername")] public string? ClassTeacherUsername { get; set; }
     [JsonPropertyName("portrait_url")] public string? PortraitUrl { get; set; }
@@ -115,6 +120,37 @@ public sealed class StaffDetail
         !string.IsNullOrWhiteSpace(PortraitBigUrl) ? PortraitBigUrl!
         : !string.IsNullOrWhiteSpace(PortraitUrl) ? PortraitUrl!
         : "";
+}
+
+public sealed class StaffOrganizationInfo
+{
+    [JsonPropertyName("path")] public List<StaffOrganizationNode>? Path { get; set; }
+}
+
+public sealed class StaffOrganizationNode
+{
+    [JsonPropertyName("name")] public string? Name { get; set; }
+    [JsonPropertyName("type")] public int? Type { get; set; }
+}
+
+/// <summary>GET /user/getUserStatusById/{id} 的资料隐私权限。</summary>
+public sealed class UserStatus
+{
+    [JsonPropertyName("mailFlag"), JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+    public int? MailFlag { get; set; }
+
+    [JsonPropertyName("telFlag"), JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+    public int? TelFlag { get; set; }
+
+    [JsonPropertyName("userWorkFlag"), JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+    public int? UserWorkFlag { get; set; }
+}
+
+public sealed class CompanyInfo
+{
+    [JsonPropertyName("id")] public string? Id { get; set; }
+    [JsonPropertyName("name")] public string? Name { get; set; }
+    [JsonPropertyName("fullName")] public string? FullName { get; set; }
 }
 
 public sealed class ConfigInfo

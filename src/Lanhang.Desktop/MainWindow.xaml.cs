@@ -60,6 +60,11 @@ public sealed partial class MainWindow : Window
 
         Title = "蓝航 Lite";
 
+        if (Content is FrameworkElement shellRoot)
+        {
+            shellRoot.Loaded += (_, _) => PerformanceProbe.Mark("shell.root.loaded");
+        }
+
         // 标题栏与内容一体：系统按钮仍由 Windows 绘制，这是 Win11 现代应用的通行做法。
         // `--classic-titlebar` 是排查开关：怀疑「点不进去」与扩展标题栏有关时用它对照。
         var classicTitleBar = Environment.GetCommandLineArgs()

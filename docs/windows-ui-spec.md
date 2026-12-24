@@ -148,8 +148,9 @@ WinUI 应用硬编码品牌色会立刻"不像 Windows"——因为系统里的�
 ### 5.2 成绩页
 
 - 顶部：学期 `ComboBox`（`IsEditable="False"`）+ 统计（总学分 / 加权均分 / 门数）三张小卡片。
-- 列表：`ListView` + 固定表头（`Grid` 三列：课程 / 学分 / 成绩），行高 40，分隔线 `DividerStrokeColorDefaultBrush`。
-- 不及格行：成绩文字用 `SystemFillColorCriticalBrush`，**不要给整行加红底**。
+- 列表：`ListView` + 固定表头（课程 / 学分 / 成绩 / 课程性质），行高 40，分隔线 `DividerStrokeColorDefaultBrush`。
+- 成绩列独立居中，按分数用语义色区分：90+ 成功色、80+ 强调色、60+ 警示色、60 以下危险色；非数字成绩用次要文字色。不要给整行染色。
+- 课程性质用中性小标签展示，并与成绩列留出分隔线和内边距，避免分数与性质连读。
 
 ### 5.3 校园网
 

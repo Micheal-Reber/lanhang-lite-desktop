@@ -17,6 +17,7 @@ namespace Lanhang.Desktop.Views;
 public sealed partial class MomentsPage : Page
 {
     private readonly MomentProfileViewModel _profile;
+    private readonly MomentUserPostsViewModel _profilePosts;
     private readonly PublishMomentViewModel _publish;
     private readonly MomentsFilterViewModel _filter;
     private readonly MomentSearchViewModel _search;
@@ -25,11 +26,12 @@ public sealed partial class MomentsPage : Page
 
     public MomentsPage(MomentsViewModel viewModel, MomentProfileViewModel profile,
         PublishMomentViewModel publish, MomentMessagesViewModel messages, MomentsFilterViewModel filter,
-        MomentSearchViewModel search)
+        MomentSearchViewModel search, MomentUserPostsViewModel profilePosts)
     {
         _search = search;
         ViewModel = viewModel;
         _profile = profile;
+        _profilePosts = profilePosts;
         _publish = publish;
         _filter = filter;
         Messages = messages;
@@ -64,6 +66,8 @@ public sealed partial class MomentsPage : Page
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        ViewModel.CancelPendingOperations();
+
         if (_listScroll is not null)
         {
             _listScroll.ViewChanged -= OnListScrollViewChanged;
@@ -131,18 +135,10 @@ public sealed partial class MomentsPage : Page
         await dialog.ShowAsync();
     }
 
-    private async void OnDetailClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: MomentFeedItem item }) return;
-
-        var dialog = new MomentDetailDialog(item, ViewModel) { XamlRoot = XamlRoot };
-        await dialog.ShowAsync();
-    }
-
     /// <summary>我的动态：复用个人主页，只是把 userId 换成自己</summary>
     private async void OnMyMomentsClick(object sender, RoutedEventArgs e)
     {
-        var dialog = new MomentProfileDialog(_profile) { XamlRoot = XamlRoot };
+        var dialog = new MomentProfileDialog(_profile, _profilePosts) { XamlRoot = XamlRoot };
 
         await _profile.LoadAsync(ViewModel.SelfUserId);
         await dialog.ShowAsync();
@@ -224,7 +220,7 @@ public sealed partial class MomentsPage : Page
     {
         if (sender is not Button { Tag: string userId } || string.IsNullOrEmpty(userId)) return;
 
-        var dialog = new MomentProfileDialog(_profile) { XamlRoot = XamlRoot };
+        var dialog = new MomentProfileDialog(_profile, _profilePosts) { XamlRoot = XamlRoot };
 
         await _profile.LoadAsync(userId);
         await dialog.ShowAsync();

@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Lanhang.Core.Models;
 using Lanhang.Core.Services;
+using Lanhang.Desktop.Services;
 
 namespace Lanhang.Desktop.ViewModels;
 
@@ -112,6 +114,7 @@ public sealed partial class MomentsViewModel : ObservableObject
     private readonly RceApi _rce;
     private readonly Session _session;
     private readonly MomentFilterService _filter;
+    private readonly CancellationTokenSource _pageLifetime = new();
 
     /// <summary>userId → 展示信息。一次请求补全整页，不要一个人一个请求。</summary>
     private readonly Dictionary<string, MomentPerson> _people = new();
@@ -182,6 +185,8 @@ public sealed partial class MomentsViewModel : ObservableObject
     /// <summary>列表底部的小转圈（翻页时）</summary>
     public bool ShowFooterSpinner => IsLoadingMore;
 
+    public void CancelPendingOperations() => _pageLifetime.Cancel();
+
     // ------------------------------------------------------------------ 加载
 
     [RelayCommand]
@@ -191,14 +196,16 @@ public sealed partial class MomentsViewModel : ObservableObject
     {
         if (IsBusy) return;
 
+        var startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         IsLoading = true;
         ErrorMessage = null;
 
         try
         {
-            var feedIds = await _moments.GetTimeLineAsync(null);
-            var rawFeeds = feedIds.Count == 0 ? new List<MomentFeed>() : await _moments.GetFeedsAsync(feedIds);
-            var items = await BuildItemsAsync(rawFeeds);
+            var ct = _pageLifetime.Token;
+            var feedIds = await _moments.GetTimeLineAsync(null, PageSize, ct);
+            var rawFeeds = feedIds.Count == 0 ? new List<MomentFeed>() : await _moments.GetFeedsAsync(feedIds, ct);
+            var items = await BuildItemsAsync(rawFeeds, ct);
 
             Feeds.Clear();
             HiddenCount = 0;
@@ -206,12 +213,16 @@ public sealed partial class MomentsViewModel : ObservableObject
 
             HasMore = feedIds.Count >= PageSize;
         }
+        catch (OperationCanceledException) when (_pageLifetime.IsCancellationRequested)
+        {
+        }
         catch (Exception ex)
         {
             ErrorMessage = $"加载工作圈动态失败：{ex.Message}";
         }
         finally
         {
+            PerformanceProbe.RecordElapsed("moments.first-page", startedAt);
             IsLoading = false;
             RaiseEmptyState();
         }
@@ -222,12 +233,14 @@ public sealed partial class MomentsViewModel : ObservableObject
     {
         if (IsBusy || !HasMore || Feeds.Count == 0) return;
 
+        var startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         IsLoadingMore = true;
 
         try
         {
             var lastFeedId = Feeds[^1].FeedId;
-            var feedIds = await _moments.GetTimeLineAsync(lastFeedId);
+            var ct = _pageLifetime.Token;
+            var feedIds = await _moments.GetTimeLineAsync(lastFeedId, PageSize, ct);
 
             // 服务端可能回同一批（没有新内容），此时别再追加
             var fresh = feedIds.Where(id => Feeds.All(f => f.FeedId != id)).ToList();
@@ -237,12 +250,15 @@ public sealed partial class MomentsViewModel : ObservableObject
                 return;
             }
 
-            foreach (var item in await BuildItemsAsync(await _moments.GetFeedsAsync(fresh)))
+            foreach (var item in await BuildItemsAsync(await _moments.GetFeedsAsync(fresh, ct), ct))
             {
                 Feeds.Add(item);
             }
 
             HasMore = feedIds.Count >= PageSize;
+        }
+        catch (OperationCanceledException) when (_pageLifetime.IsCancellationRequested)
+        {
         }
         catch (Exception ex)
         {
@@ -250,6 +266,7 @@ public sealed partial class MomentsViewModel : ObservableObject
         }
         finally
         {
+            PerformanceProbe.RecordElapsed("moments.load-more", startedAt);
             IsLoadingMore = false;
             RaiseEmptyState();
         }
@@ -263,9 +280,9 @@ public sealed partial class MomentsViewModel : ObservableObject
 
     // ------------------------------------------------------------------ 组装
 
-    private async Task<List<MomentFeedItem>> BuildItemsAsync(List<MomentFeed> rawFeeds)
+    private async Task<List<MomentFeedItem>> BuildItemsAsync(List<MomentFeed> rawFeeds, CancellationToken ct)
     {
-        await EnsurePeopleAsync(rawFeeds);
+        await EnsurePeopleAsync(rawFeeds, ct);
 
         var items = new List<MomentFeedItem>();
 
@@ -337,7 +354,7 @@ public sealed partial class MomentsViewModel : ObservableObject
     /// 头像来自 `/staffs/batch` 的 `portrait_url`（明文 http，校内可达）。
     /// 桌面上头像不显示，最常见的原因就是这里压根没取 —— 只查了名字。
     /// </summary>
-    private async Task EnsurePeopleAsync(List<MomentFeed> rawFeeds)
+    private async Task EnsurePeopleAsync(List<MomentFeed> rawFeeds, CancellationToken ct)
     {
         var ids = new HashSet<string>();
 
@@ -366,7 +383,7 @@ public sealed partial class MomentsViewModel : ObservableObject
 
         try
         {
-            foreach (var staff in await _rce.StaffsBatchAsync(missing))
+            foreach (var staff in await _rce.StaffsBatchAsync(missing, ct))
             {
                 if (string.IsNullOrEmpty(staff.Id)) continue;
 
@@ -377,6 +394,10 @@ public sealed partial class MomentsViewModel : ObservableObject
                     AvatarUrl = staff.ThumbPortrait,
                 };
             }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {
@@ -463,15 +484,19 @@ public sealed partial class MomentsViewModel : ObservableObject
 
         try
         {
-            var fresh = await _moments.GetFeedAsync(feedId);
+            var ct = _pageLifetime.Token;
+            var fresh = await _moments.GetFeedAsync(feedId, ct);
             if (fresh is null) return;
 
-            var rebuilt = (await BuildItemsAsync([fresh])).FirstOrDefault();
+            var rebuilt = (await BuildItemsAsync([fresh], ct)).FirstOrDefault();
             if (rebuilt is null) return;
 
             // ObservableCollection 没有 Replace，先删后插保持位置
             Feeds.RemoveAt(index);
             Feeds.Insert(index, rebuilt);
+        }
+        catch (OperationCanceledException) when (_pageLifetime.IsCancellationRequested)
+        {
         }
         catch
         {

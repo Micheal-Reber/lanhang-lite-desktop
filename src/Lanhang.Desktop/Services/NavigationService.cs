@@ -23,6 +23,7 @@ public sealed class NavigationService
 
     public void NavigateTo(Type pageType)
     {
+        var startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         if (_frame is null)
         {
             throw new InvalidOperationException("NavigationService 尚未 Attach 到 Frame");
@@ -32,6 +33,7 @@ public sealed class NavigationService
 
         _frame.Content = (Page)App.Services.GetRequiredService(pageType);
         Navigated?.Invoke(this, pageType);
+        PerformanceProbe.RecordElapsed("navigation.create-and-assign", startedAt);
     }
 
     public void NavigateTo<TPage>() where TPage : Page => NavigateTo(typeof(TPage));

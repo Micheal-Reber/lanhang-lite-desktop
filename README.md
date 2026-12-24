@@ -161,5 +161,7 @@ python tools/make-icon.py "路径/logo.png"
 - `store.json`：登录态、设置、已弹出的提醒标记
 - `cookies.json`：Cookie（明文，与本机登录会话等价，勿外传）
 - `cache/schedule_*.json`：课表按周缓存
+- `cache/images/`：工作圈显示用的本地图片缓存，上限约 192 MB；可能包含已浏览动态中的图片
+- `performance.log`：仅在命令行带 `--perf` 时写入操作和网络耗时，不含 URL 路径、Cookie、Token 或正文
 
-删掉整个目录等于恢复出厂。**不要**在公开仓库或截图里带上这个目录的内容。
+删掉整个目录等于恢复出厂。**不要**在公开仓库或截图里带上这个目录的内容，尤其不要公开 `cookies.json` 或 `cache/images/`。

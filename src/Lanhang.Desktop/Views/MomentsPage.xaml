@@ -74,7 +74,8 @@
                                         </Border>
                                         <Border Width="40" Height="40" CornerRadius="20"
                                                 Visibility="{Binding Author.HasAvatar, Converter={StaticResource BoolToVisibility}}">
-                                            <Image Source="{Binding Author.AvatarUrl}" Stretch="UniformToFill" />
+                                            <Image Source="{Binding Author.AvatarUrl, Converter={StaticResource StringToImage}, ConverterParameter=48}"
+                                                   Stretch="UniformToFill" />
                                         </Border>
                                     </Grid>
 
@@ -95,7 +96,8 @@
                                 <Grid Visibility="{Binding HasMedia, Converter={StaticResource BoolToVisibility}}">
                                     <Border Visibility="{Binding IsSingleImage, Converter={StaticResource BoolToVisibility}}"
                                             CornerRadius="6" HorizontalAlignment="Left">
-                                        <Image Source="{Binding MediaUrls[0]}" MaxWidth="360" MaxHeight="480"
+                                        <Image Source="{Binding MediaUrls[0], Converter={StaticResource StringToImage}, ConverterParameter=360}"
+                                               MaxWidth="360" MaxHeight="480"
                                                Stretch="Uniform"
                                                Tag="{Binding MediaUrls[0]}" Tapped="OnImageTapped" />
                                     </Border>
@@ -110,7 +112,8 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <Border Width="104" Height="104" Margin="0,0,6,6" CornerRadius="6">
-                                                    <Image Source="{Binding}" Stretch="UniformToFill"
+                                                    <Image Source="{Binding Converter={StaticResource StringToImage}, ConverterParameter=104}"
+                                                           Stretch="UniformToFill"
                                                            Tag="{Binding}" Tapped="OnImageTapped" />
                                                 </Border>
                                             </DataTemplate>
@@ -145,7 +148,6 @@
 
                                 <!-- 操作行：赞 / 评论带图标，点赞状态一眼可见 -->
                                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
-                                    <Button Content="详情" Click="OnDetailClick" Tag="{Binding}" />
                                     <Button Click="OnLikeClick" Tag="{Binding}"
                                             ToolTipService.ToolTip="赞 / 取消赞">
                                         <StackPanel Orientation="Horizontal" Spacing="5">

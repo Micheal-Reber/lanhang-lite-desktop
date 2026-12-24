@@ -1,5 +1,5 @@
-using System;
 using System.Collections.Generic;
+using System;
 using System.Threading.Tasks;
 using Lanhang.Core.Services;
 
@@ -45,6 +45,12 @@ public sealed class WorkbenchPreflight
             url = FallbackUrl;
         }
 
+        if (!TryParseAllowedUri(url, out var startUri))
+        {
+            throw new ApiException(-1, "办事大厅配置地址不是 HTTPS 学校域名，已阻止发送登录信息");
+        }
+        url = startUri.ToString();
+
         string? token = null;
         try
         {
@@ -68,13 +74,31 @@ public sealed class WorkbenchPreflight
 
         try
         {
-            var result = await _http.GetAsync(url, withCookie: true, headers);
+            var result = await _http.GetAsync(url, withCookie: true, headers,
+                canFollowRedirect: IsAllowedSchoolUri);
             return new WorkbenchLaunch(result.FinalUri.ToString(), token);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch
         {
             return new WorkbenchLaunch(url, token);
         }
+    }
+
+    public static bool IsAllowedSchoolUri(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && IsAllowedSchoolUri(uri);
+
+    public static bool IsAllowedSchoolUri(Uri uri) =>
+        uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+        && (uri.Host.Equals("nchu.edu.cn", StringComparison.OrdinalIgnoreCase)
+            || uri.Host.EndsWith(".nchu.edu.cn", StringComparison.OrdinalIgnoreCase));
+
+    private static bool TryParseAllowedUri(string value, out Uri uri)
+    {
+        return Uri.TryCreate(value, UriKind.Absolute, out uri!) && IsAllowedSchoolUri(uri);
     }
 }
 

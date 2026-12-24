@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -18,6 +19,7 @@ namespace Lanhang.Desktop.ViewModels;
 public sealed partial class GradesViewModel : ObservableObject
 {
     private readonly GradesRepository _repository;
+    private readonly CancellationTokenSource _pageLifetime = new();
 
     /// <summary>加载学期时会把 SelectedTerm 设成当前学期，别让这次赋值再触发一轮请求</summary>
     private bool _suppressTermReload;
@@ -58,10 +60,12 @@ public sealed partial class GradesViewModel : ObservableObject
 
     public bool IsInteractive => !IsBusy;
 
+    public void CancelPendingOperations() => _pageLifetime.Cancel();
+
     partial void OnSelectedTermChanged(TermInfo? value)
     {
         if (_suppressTermReload || value is null) return;
-        _ = LoadScoresAsync(value);
+        _ = LoadScoresAsync(value, _pageLifetime.Token);
     }
 
     /// <summary>页面首次进入时调用（命令本身是 private，避免 View 直接依赖实现细节）</summary>
@@ -76,7 +80,7 @@ public sealed partial class GradesViewModel : ObservableObject
 
         try
         {
-            var terms = await _repository.GetTermsAsync();
+            var terms = await _repository.GetTermsAsync(_pageLifetime.Token);
             Terms.Clear();
             foreach (var term in terms) Terms.Add(term);
 
@@ -92,7 +96,10 @@ public sealed partial class GradesViewModel : ObservableObject
             SelectedTerm = current;
             _suppressTermReload = false;
 
-            await LoadScoresAsync(current);
+            await LoadScoresAsync(current, _pageLifetime.Token);
+        }
+        catch (OperationCanceledException) when (_pageLifetime.IsCancellationRequested)
+        {
         }
         catch (Exception ex)
         {
@@ -109,7 +116,7 @@ public sealed partial class GradesViewModel : ObservableObject
     {
         if (SelectedTerm is { } term)
         {
-            await LoadScoresAsync(term);
+            await LoadScoresAsync(term, _pageLifetime.Token);
         }
         else
         {
@@ -117,7 +124,7 @@ public sealed partial class GradesViewModel : ObservableObject
         }
     }
 
-    private async Task LoadScoresAsync(TermInfo term)
+    private async Task LoadScoresAsync(TermInfo term, CancellationToken ct)
     {
         if (IsBusy) return;
         IsBusy = true;
@@ -125,7 +132,7 @@ public sealed partial class GradesViewModel : ObservableObject
 
         try
         {
-            var scores = await _repository.GetScoresAsync(term.Id ?? "");
+            var scores = await _repository.GetScoresAsync(term.Id ?? "", ct);
             Scores.Clear();
             foreach (var score in scores) Scores.Add(score);
 
@@ -133,6 +140,9 @@ public sealed partial class GradesViewModel : ObservableObject
             TermHint = scores.Count == 0
                 ? $"{term.Name} · 这个学期还没有成绩（期中属正常）"
                 : term.Name ?? "";
+        }
+        catch (OperationCanceledException) when (_pageLifetime.IsCancellationRequested)
+        {
         }
         catch (Exception ex)
         {
