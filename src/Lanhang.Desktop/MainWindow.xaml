@@ -5,9 +5,14 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Microsoft.UI.Xaml.Controls">
 
-    <Grid x:Name="RootGrid" KeyDown="OnRootKeyDown">
+    <!--
+      KeyboardAcceleratorPlacementMode="Hidden"：加速键挂在整窗 RootGrid 上，
+      不隐藏的话 WinUI 会在鼠标悬停到根网格（几乎整个窗口）时自动弹出
+      「Ctrl+1」之类的加速键提示气泡，看起来像界面里莫名多了一个快捷键提示。
+    -->
+    <Grid x:Name="RootGrid" KeyDown="OnRootKeyDown" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.KeyboardAccelerators>
-            <!-- Ctrl+1..4 切页（ui-spec §7）；Ctrl+, 在 KeyDown 里处理（VirtualKey 枚举没有逗号键） -->
+            <!-- Ctrl+1..5 切页（ui-spec §7）；Ctrl+, 在 KeyDown 里处理（VirtualKey 枚举没有逗号键） -->
             <KeyboardAccelerator Key="Number1" Modifiers="Control" Invoked="OnScheduleShortcut" />
             <KeyboardAccelerator Key="Number2" Modifiers="Control" Invoked="OnGradesShortcut" />
             <KeyboardAccelerator Key="Number3" Modifiers="Control" Invoked="OnCampusNetShortcut" />
