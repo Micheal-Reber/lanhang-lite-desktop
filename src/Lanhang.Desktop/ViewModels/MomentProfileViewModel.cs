@@ -46,6 +46,7 @@ public sealed partial class MomentProfileViewModel : ObservableObject
     private string initial = "?";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSubtitle))]
     private string subtitle = "";
 
     [ObservableProperty]
@@ -73,6 +74,7 @@ public sealed partial class MomentProfileViewModel : ObservableObject
     public bool HasError => !string.IsNullOrEmpty(ErrorMessage);
     public bool HasAvatar => !string.IsNullOrEmpty(AvatarUrl);
     public bool HasNoAvatar => !HasAvatar;
+    public bool HasSubtitle => !string.IsNullOrWhiteSpace(Subtitle);
     public bool CanBlock => !IsSelf;
     public bool CanShowPosts => !IsSelf && !string.IsNullOrWhiteSpace(_userId);
     public string BlockLabel => IsBlocked ? "解除屏蔽" : "不看 TA 的动态";

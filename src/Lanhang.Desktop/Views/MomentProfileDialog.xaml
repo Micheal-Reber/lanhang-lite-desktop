@@ -8,43 +8,45 @@
     CloseButtonText="关闭"
     DefaultButton="Close">
 
-    <ScrollViewer Width="720" MaxHeight="680">
+    <!--
+      ContentDialog 的默认最大宽度约 548epx，内容宽度必须留出对话框内边距的余量。
+      这里统一用 460，卡片和行只做拉伸 / 居中，不要写死宽度：
+      写死 720 / 560 会超出对话框被裁掉，右侧的值不显示、头像也会偏离中线。
+    -->
+    <ScrollViewer Width="460" MaxHeight="560">
         <StackPanel Spacing="12">
             <Border Style="{StaticResource ContentCardStyle}" Padding="24,20">
-                <Grid Width="560" HorizontalAlignment="Center">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="236" />
-                        <ColumnDefinition Width="88" />
-                        <ColumnDefinition Width="236" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="1" Grid.ColumnSpan="1" Width="88" Spacing="8">
-                        <Grid Width="88" Height="88">
-                            <Border Width="88" Height="88" CornerRadius="44"
-                                    Background="{ThemeResource AccentFillColorSecondaryBrush}"
-                                    Visibility="{x:Bind ViewModel.HasNoAvatar, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                                <TextBlock Text="{x:Bind ViewModel.Initial, Mode=OneWay}" FontSize="32"
-                                           Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                            <Border Width="88" Height="88" CornerRadius="44"
-                                    Visibility="{x:Bind ViewModel.HasAvatar, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
-                                <Image Source="{x:Bind ViewModel.AvatarUrl, Mode=OneWay, Converter={StaticResource StringToImage}, ConverterParameter=132}"
-                                       Stretch="UniformToFill" ImageFailed="OnAvatarFailed" />
-                            </Border>
-                        </Grid>
-                        <TextBlock Text="{x:Bind ViewModel.DisplayName, Mode=OneWay}"
-                                   Style="{StaticResource TitleTextBlockStyle}"
-                                   HorizontalAlignment="Center" />
-                        <TextBlock Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"
-                                   Style="{StaticResource BodyTextBlockStyle}"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   HorizontalAlignment="Center" TextWrapping="Wrap" />
-                    </StackPanel>
-                </Grid>
+                <StackPanel Spacing="8" HorizontalAlignment="Center">
+                    <Grid Width="88" Height="88" HorizontalAlignment="Center">
+                        <Border Width="88" Height="88" CornerRadius="44"
+                                Background="{ThemeResource AccentFillColorSecondaryBrush}"
+                                Visibility="{x:Bind ViewModel.HasNoAvatar, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="{x:Bind ViewModel.Initial, Mode=OneWay}" FontSize="32"
+                                       Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <Border Width="88" Height="88" CornerRadius="44"
+                                Visibility="{x:Bind ViewModel.HasAvatar, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+                            <Image Source="{x:Bind ViewModel.AvatarUrl, Mode=OneWay, Converter={StaticResource StringToImage}, ConverterParameter=132}"
+                                   Stretch="UniformToFill" ImageFailed="OnAvatarFailed" />
+                        </Border>
+                    </Grid>
+                    <TextBlock Text="{x:Bind ViewModel.DisplayName, Mode=OneWay}"
+                               Style="{StaticResource TitleTextBlockStyle}"
+                               HorizontalAlignment="Center" TextAlignment="Center"
+                               TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    <TextBlock Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"
+                               Style="{StaticResource BodyTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               HorizontalAlignment="Center" TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               Visibility="{x:Bind ViewModel.HasSubtitle, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
             </Border>
 
             <Button Click="OnPersonalPostsClick"
                     Visibility="{x:Bind ViewModel.CanShowPosts, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"
+                    HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch">
                 <Grid ColumnSpacing="12" Padding="8,4">
                     <Grid.ColumnDefinitions>
@@ -69,18 +71,19 @@
                         <DataTemplate x:DataType="vm:ProfileInfoRow">
                             <Border BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                                     BorderThickness="0,0,0,1">
-                            <Grid Width="560" Padding="0,12">
+                                <Grid Padding="0,10" ColumnSpacing="12">
                                     <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="140" />
-                                    <ColumnDefinition Width="420" />
+                                        <ColumnDefinition Width="96" />
+                                        <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="{x:Bind Label}"
+                                    <TextBlock Grid.Column="0" Text="{x:Bind Label}"
                                                Style="{StaticResource BodyTextBlockStyle}"
-                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               VerticalAlignment="Center" />
                                     <TextBlock Grid.Column="1" Text="{x:Bind Value}"
                                                Style="{StaticResource BodyTextBlockStyle}"
-                                               HorizontalAlignment="Right" TextAlignment="Right"
-                                               TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                               VerticalAlignment="Center" TextWrapping="Wrap"
+                                               IsTextSelectionEnabled="True" />
                                 </Grid>
                             </Border>
                         </DataTemplate>
@@ -91,7 +94,7 @@
             <TextBlock Text="部分信息未公开，已按对方的隐私设置隐藏"
                        Style="{StaticResource CaptionTextBlockStyle}"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                       Margin="8,0"
+                       Margin="8,0" TextWrapping="Wrap"
                        Visibility="{x:Bind ViewModel.ShowPrivacyHint, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
 
             <InfoBar Severity="Error" IsClosable="True"

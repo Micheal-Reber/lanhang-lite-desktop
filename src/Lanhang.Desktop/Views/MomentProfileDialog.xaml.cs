@@ -22,7 +22,6 @@ public sealed partial class MomentProfileDialog : ContentDialog
         _postsViewModel = postsViewModel;
         InitializeComponent();
         Closing += (_, _) => ViewModel.CancelPendingOperations();
-        Closing += (_, _) => ViewModel.CancelPendingOperations();
     }
 
     public MomentProfileViewModel ViewModel { get; }
