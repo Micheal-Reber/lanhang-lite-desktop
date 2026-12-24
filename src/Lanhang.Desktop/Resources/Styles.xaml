@@ -107,11 +107,6 @@
         <Setter Property="UseSystemFocusVisuals" Value="True" />
     </Style>
 
-    <Style x:Key="GridLineStyle" TargetType="Border">
-        <Setter Property="Background" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
-        <Setter Property="HorizontalAlignment" Value="Stretch" />
-    </Style>
-
     <Style x:Key="StatCardStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />

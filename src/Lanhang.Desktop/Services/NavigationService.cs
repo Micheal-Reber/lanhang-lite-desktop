@@ -17,8 +17,6 @@ public sealed class NavigationService
 
     public event EventHandler<Type>? Navigated;
 
-    public Type? CurrentPageType => _frame?.Content?.GetType();
-
     public void Attach(Frame frame) => _frame = frame;
 
     public void NavigateTo(Type pageType)

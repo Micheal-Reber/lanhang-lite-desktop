@@ -26,8 +26,6 @@ public sealed partial class PublishImage : ObservableObject
     [ObservableProperty]
     private string url = "";
 
-    public string SizeText => Bytes > 0 ? $"{Bytes / 1024} KB" : "";
-
     public string StatusText => Uploaded ? "已上传" : "待上传";
 }
 

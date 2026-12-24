@@ -21,7 +21,6 @@ public sealed partial class CampusNetViewModel : ObservableObject
     private static readonly string[] FallbackDomains = ["@stu.nchu.edu.cn", "@nchu.edu.cn", "@tmp"];
 
     private readonly CampusNetApi _api;
-    private readonly Session _session;
     private readonly CredentialStore _credentials;
 
     private string _acId = "";
@@ -68,7 +67,6 @@ public sealed partial class CampusNetViewModel : ObservableObject
     public CampusNetViewModel(CampusNetApi api, Session session, CredentialStore credentials)
     {
         _api = api;
-        _session = session;
         _credentials = credentials;
 
         // 认证/注销的原始响应打到诊断输出，出问题时能直接判断服务端回了什么

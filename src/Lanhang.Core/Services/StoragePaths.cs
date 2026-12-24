@@ -20,8 +20,4 @@ public sealed class StoragePaths
     public string Root { get; }
 
     public string CacheDir => Path.Combine(Root, "cache");
-
-    public string StoreFile => Path.Combine(Root, "store.json");
-
-    public string CookieFile => Path.Combine(Root, "cookies.json");
 }

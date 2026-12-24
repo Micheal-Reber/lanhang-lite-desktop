@@ -1,6 +1,5 @@
 using Lanhang.Core.Domain;
 using Lanhang.Core.Models;
-using Lanhang.Core.Services;
 using Xunit;
 
 namespace Lanhang.Tests;

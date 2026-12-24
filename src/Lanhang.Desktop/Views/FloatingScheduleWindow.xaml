@@ -35,7 +35,7 @@
             </StackPanel>
 
             <!-- 关闭悬浮课表（同时把设置里的开关关掉） -->
-            <Button x:Name="CloseButton" Click="OnCloseClick"
+            <Button Click="OnCloseClick"
                     PointerPressed="OnCloseButtonPressed"
                     HorizontalAlignment="Right" VerticalAlignment="Top"
                     Width="24" Height="24" Padding="0"

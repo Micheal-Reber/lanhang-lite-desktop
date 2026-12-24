@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -246,14 +245,4 @@ public sealed class RceApi
             return false;
         }
     }
-
-    /// <summary>
-    /// 从登录下发的 Cookie 里取会话值。融云圈那套鉴权要用它；
-    /// 桌面端暂时只用于诊断，但保留实现以免以后接工作圈时又踩 path=/api 的坑。
-    /// </summary>
-    public string? SessionCookieValue() => _http.Cookies.FirstSessionCookieValue(LanhangHttp.BaseUrl);
-
-    public static string BaseUrlForDisplay => new StringBuilder(LanhangHttp.BaseUrl)
-        .Replace("https://", "")
-        .ToString();
 }

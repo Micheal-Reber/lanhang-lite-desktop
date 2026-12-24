@@ -11,7 +11,6 @@ namespace Lanhang.Core.Models;
 public sealed class InteractionMessage
 {
     public const int TypeComment = 1;
-    public const int TypeLike = 2;
 
     [JsonPropertyName("message_id")] public string? MessageId { get; set; }
     [JsonPropertyName("feed_id")] public string? FeedId { get; set; }

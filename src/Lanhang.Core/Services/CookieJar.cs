@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace Lanhang.Core.Services;
 
@@ -223,14 +222,6 @@ public sealed class CookieJar
         }
     }
 
-    public bool HasMiniappSession()
-    {
-        lock (_lock)
-        {
-            return _cookies.Any(c => c.Domain.Contains("miniapp") || c.Domain.Contains("nchu.edu.cn"));
-        }
-    }
-
     public void Clear()
     {
         lock (_lock)
@@ -248,13 +239,5 @@ public sealed class CookieJar
             _cookies.RemoveAll(c => c.Domain.Contains(domainPart));
         }
         Save();
-    }
-
-    public IReadOnlyList<CookieRecord> Snapshot()
-    {
-        lock (_lock)
-        {
-            return _cookies.ToList();
-        }
     }
 }

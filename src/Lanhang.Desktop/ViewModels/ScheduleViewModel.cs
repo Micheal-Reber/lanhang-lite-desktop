@@ -73,9 +73,6 @@ public sealed partial class ScheduleViewModel : ObservableObject
     private static IReadOnlyList<IReadOnlyList<Block>> EmptyDays() =>
         Enumerable.Range(0, 7).Select(_ => (IReadOnlyList<Block>)Array.Empty<Block>()).ToArray();
 
-    [RelayCommand]
-    private Task LoadAsync() => InitializeAsync();
-
     public async Task InitializeAsync()
     {
         if (IsBusy) return;

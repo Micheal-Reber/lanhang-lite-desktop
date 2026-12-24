@@ -22,9 +22,6 @@ public static class SrunCrypto
     /// <summary>XXTEA 的 delta；0x9E3779B9 在 int 里是负数，溢出回绕正好等价 JS 的 `>>> 0`</summary>
     private const int Delta = unchecked((int)0x9E3779B9);
 
-    public static string Md5Hex(string text) =>
-        Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
-
     public static string Sha1Hex(string text) =>
         Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
 

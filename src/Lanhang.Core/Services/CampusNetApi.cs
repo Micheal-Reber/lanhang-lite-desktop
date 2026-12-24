@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
@@ -25,9 +24,6 @@ public sealed class CampusNetApi
 {
     /// <summary>认证门户：仅校园网内可达（连不上就是判据）</summary>
     public const string Portal = "http://10.1.88.4";
-
-    /// <summary>网络认证自助服务（改密码 / 查在线设备）。公网可达，但 SSO 回跳要校内网</summary>
-    public const string SelfServiceUrl = "http://srunwebserver.device.nchu.edu.cn:8800/site/nchu";
 
     /// <summary>这个 IP 已经在线上（没有新建会话，也不需要密码）</summary>
     public const string AlreadyOnline = "ip_already_online";

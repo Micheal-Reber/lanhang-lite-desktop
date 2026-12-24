@@ -5,7 +5,7 @@
 
 产出（写入 src/Lanhang.Desktop/Assets/）：
 - app.ico   多尺寸 16/20/24/32/40/48/64/128/256
-- app-32/64/256.png  标题栏、登录页用的位图（XAML 的 Image 不认 ico）
+- app-64/256.png  标题栏、登录页用的位图（XAML 的 Image 不认 ico）
 
 两个细节：
 1. **小尺寸单独裁切**。源图的标志四周留白很多，直接缩到 16px 会糊成一团。
@@ -76,7 +76,7 @@ def main() -> int:
     with open(ico_path, "wb") as f:
         f.write(header + entries + b"".join(blobs))
 
-    for size in (32, 64, 256):
+    for size in (64, 256):
         im.resize((size, size), Image.LANCZOS).save(
             os.path.join(out_dir, f"app-{size}.png"), format="PNG", optimize=True)
 

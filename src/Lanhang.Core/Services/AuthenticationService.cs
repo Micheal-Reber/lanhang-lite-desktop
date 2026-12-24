@@ -1,5 +1,3 @@
-using System.Net.Http;
-
 namespace Lanhang.Core.Services;
 
 /// <summary>

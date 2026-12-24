@@ -1,5 +1,4 @@
 using Lanhang.Core.Services;
-using Lanhang.Core.Models;
 namespace Lanhang.Core.Domain;
 
 /// <summary>
@@ -98,14 +97,5 @@ public sealed class ScheduleWeek
     {
         var offset = ((int)date.DayOfWeek + 6) % 7; // 周一=0 … 周日=6
         return date.Date.AddDays(-offset);
-    }
-
-    /// <summary>距离下一个周一 00:00:05 的毫秒数（跨周自动跳转用）</summary>
-    public static long MillisUntilNextWeek(DateTime? now = null)
-    {
-        var current = now ?? DateTime.Now;
-        var nextMonday = MondayOf(current).AddDays(7).AddSeconds(5);
-        var millis = (long)(nextMonday - current).TotalMilliseconds;
-        return Math.Max(millis, 1000L);
     }
 }

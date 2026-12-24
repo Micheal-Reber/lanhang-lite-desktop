@@ -34,7 +34,7 @@
 
                     <PasswordBox x:Name="PasswordBox" Header="密码" />
 
-                    <Button x:Name="LoginButton" Content="登录" Style="{StaticResource AccentButtonStyle}"
+                    <Button Content="登录" Style="{StaticResource AccentButtonStyle}"
                             HorizontalAlignment="Stretch" Click="OnLoginClick"
                             IsEnabled="{x:Bind ViewModel.IsInteractive, Mode=OneWay}" />
 

@@ -13,12 +13,6 @@ namespace Lanhang.Tests;
 public sealed class SrunCryptoTests
 {
     [Fact]
-    public void MD5公开向量()
-    {
-        Assert.Equal("900150983cd24fb0d6963f7d28e17f72", SrunCrypto.Md5Hex("abc"));
-    }
-
-    [Fact]
     public void SHA1公开向量()
     {
         Assert.Equal("a9993e364706816aba3e25717850c26c9cd0d89d", SrunCrypto.Sha1Hex("abc"));

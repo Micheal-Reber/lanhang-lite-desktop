@@ -1,11 +1,9 @@
 using System;
-using System.Threading.Tasks;
 using Lanhang.Desktop.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace Lanhang.Desktop.Views;
 
