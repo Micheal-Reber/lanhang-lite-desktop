@@ -79,13 +79,6 @@ public static class FeedContentParser
     }
 }
 
-/// <summary>动态正文里的内容块：`content` 是 JSON 字符串，包着 text / media。</summary>
-public sealed class FeedContent
-{
-    [JsonPropertyName("text")] public string? Text { get; set; }
-    [JsonPropertyName("media")] public List<MediaItem>? Media { get; set; }
-}
-
 public sealed class MediaItem
 {
     [JsonPropertyName("url")] public string? Url { get; set; }

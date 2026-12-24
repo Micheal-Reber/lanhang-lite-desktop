@@ -10,8 +10,7 @@
 
     <StackPanel Width="560" Spacing="12">
 
-        <TextBox x:Name="TextInput"
-                 PlaceholderText="这一刻的想法…"
+        <TextBox PlaceholderText="这一刻的想法…"
                  AcceptsReturn="True"
                  TextWrapping="Wrap"
                  Height="140"

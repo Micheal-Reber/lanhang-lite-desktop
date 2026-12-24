@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Lanhang.Core.Models;
-using Lanhang.Core.Services;
 using Xunit;
 
 namespace Lanhang.Tests;

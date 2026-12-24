@@ -1,5 +1,4 @@
 using System;
-using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Lanhang.Core.Services;
@@ -52,9 +51,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasWarning))]
     private string? warningMessage;
-
-    [ObservableProperty]
-    private bool isAboutOpen;
 
     public SettingsViewModel(Session session, ThemeService theme, ReminderService reminder,
         AuthenticationService auth, FloatingScheduleService floating, WebAppWindowService webApps)

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -190,15 +189,6 @@ public sealed class AppStore
         lock (_lock)
         {
             return _root.ContainsKey(key);
-        }
-    }
-
-    /// <summary>整份快照，调试与导出用</summary>
-    public string Dump()
-    {
-        lock (_lock)
-        {
-            return _root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
         }
     }
 }

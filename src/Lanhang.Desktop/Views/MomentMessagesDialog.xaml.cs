@@ -1,4 +1,3 @@
-using System;
 using Lanhang.Desktop.ViewModels;
 using Microsoft.UI.Xaml.Controls;
 

@@ -46,7 +46,6 @@ public sealed class Session
         public const string Language = "language";
         public const string AnchorAt = "scheduleWeekAnchorAt";
         public const string AnchorWeek = "scheduleWeekAnchorWeek";
-        public const string Password = "campusNetPassword";
         public const string ReminderEnabled = "reminderEnabled";
         public const string ReminderLead = "reminderLeadMinutes";
         public const string StartupEnabled = "startupEnabled";
@@ -144,12 +143,6 @@ public sealed class Session
     {
         get => _store.GetInt(Keys.AnchorWeek);
         set => _store.Set(Keys.AnchorWeek, value);
-    }
-
-    public string CampusNetPassword
-    {
-        get => _store.GetString(Keys.Password);
-        set => _store.Set(Keys.Password, value);
     }
 
     /// <summary>所属公司 ID：发布工作圈动态时要作为 org_ids 传</summary>

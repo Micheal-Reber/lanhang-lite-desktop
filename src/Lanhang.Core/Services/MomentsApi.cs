@@ -385,9 +385,6 @@ public sealed class MomentsApi
         return SendJsonAsync("/comment", payload, ct);
     }
 
-    public Task DeleteCommentAsync(string feedId, string commentId, CancellationToken ct = default)
-        => SendDeleteAsync("/comment/" + feedId + "/" + commentId, ct);
-
     public Task DeleteFeedAsync(string feedId, CancellationToken ct = default)
         => SendDeleteAsync("/feed/" + feedId, ct);
 
