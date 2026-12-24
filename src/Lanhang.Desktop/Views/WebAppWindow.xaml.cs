@@ -1,9 +1,12 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Lanhang.Core.Services;
 using Lanhang.Desktop.Services;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.Web.WebView2.Core;
@@ -32,13 +35,46 @@ public sealed partial class WebAppWindow : Window
     /// <summary>默认放大倍数：窗口 420×860 在桌面上偏小，等比放大到 1.25 倍</summary>
     private const double DefaultScale = 1.25;
 
+    private const int SwRestore = 9;
+
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpShowWindow = 0x0040;
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(
+        IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
+
     private readonly Session _session;
     private readonly CookieJar _cookies;
     private readonly WorkbenchPreflight _preflight;
+    private readonly IntPtr _hwnd;
     private readonly AppWindow _appWindow;
+    private readonly DispatcherQueue _dispatcherQueue;
 
+    /// <summary>
+    /// 全进程唯一的 WebView2 环境。
+    ///
+    /// WebView2 控件的环境在首次初始化后不可更换：同一个控件再次用**另一个**环境实例
+    /// 调 EnsureCoreWebView2Async 会抛「already initialized with a different
+    /// CoreWebView2Environment」。所以环境只能建一次，之后所有窗口 / 重复打开都复用它。
+    /// </summary>
+    private static CoreWebView2Environment? _sharedEnvironment;
+    private static Task<CoreWebView2Environment>? _sharedEnvironmentTask;
+
+    private readonly SemaphoreSlim _openLock = new(1, 1);
     private string? _token;
     private bool _coreConfigured;
+    private bool _closed;
 
     public WebAppWindow(Session session, CookieJar cookies, WorkbenchPreflight preflight)
     {
@@ -48,8 +84,11 @@ public sealed partial class WebAppWindow : Window
         _cookies = cookies;
         _preflight = preflight;
 
-        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
-        _appWindow = AppWindow.GetFromWindowId(Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd));
+        Closed += (_, _) => _closed = true;
+
+        _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        _appWindow = AppWindow.GetFromWindowId(Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_hwnd));
+        _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
 
         // 图标与应用一致（默认会是空白 exe 图标）
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico");
@@ -77,42 +116,103 @@ public sealed partial class WebAppWindow : Window
         LoadingText.Text = $"正在打开{title}…";
         LoadingOverlay.Visibility = Visibility.Visible;
 
-        Activate();
+        BringToFront();
+        // 入口在主导航的 SelectionChanged 里触发，调用链返回后 NavigationView 还会处理点击/恢复选中项，
+        // 那一步会把主窗口重新激活并把本窗口压回去。所以等这次输入事件处理完（低优先级队列）再提一次。
+        _dispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, BringToFront);
 
+        try
+        {
+            // 重复点入口会再次进来：同一窗口的打开流程串行化，避免两次打开抢同一个控件
+            await _openLock.WaitAsync();
+            try
+            {
+                if (_closed) return;
+
+                var environment = await GetSharedEnvironmentAsync();
+                await Browser.EnsureCoreWebView2Async(environment);
+                ConfigureCore(workbench);
+
+                string target;
+                if (workbench)
+                {
+                    var launch = await _preflight.PrepareAsync();
+                    _token = launch.Token;
+                    InjectSessionCookie();
+                    target = launch.Url;
+                }
+                else
+                {
+                    // 赣青二课是校外独立站点，不走学校网关，直接用桌面浏览器身份
+                    target = GqhwUrl;
+                }
+
+                if (_closed) return;
+
+                // 不用 Browser.Source：它是隐式初始化入口，会在控件未就绪时另建默认环境；
+                // 显式 Ensure 之后统一走 CoreWebView2.Navigate
+                Browser.CoreWebView2.Navigate(target);
+            }
+            finally
+            {
+                _openLock.Release();
+            }
+        }
+        catch (Exception ex)
+        {
+            if (_closed) return;
+            LoadingOverlay.Visibility = Visibility.Collapsed;
+            ShowError($"内嵌浏览器初始化失败：{ex.Message}。请检查系统是否安装了 WebView2 运行时（Win11 自带）。");
+        }
+    }
+
+    /// <summary>
+    /// 显示本窗口并提到前台。
+    ///
+    /// WinUI 3 的 <see cref="Window.Activate"/> 内部只调 ShowWindow / SetActiveWindow，
+    /// **不会调 SetForegroundWindow**（microsoft-ui-xaml#7595）。主窗口正处前台时，
+    /// 新开的窗口就只会在 z-order 里垫到主窗口下面。
+    /// 这里两步都做：SetWindowPos(HWND_TOP) 保证 z-order 压过主窗口（不受前台锁影响），
+    /// SetForegroundWindow 再请求键盘焦点；调用发生在用户点击入口的同一调用链里，
+    /// 进程持有前台权限，系统通常会接受。
+    /// </summary>
+    private void BringToFront()
+    {
+        if (_closed) return;
+        if (IsIconic(_hwnd)) ShowWindow(_hwnd, SwRestore);
+        Activate();
+        SetWindowPos(_hwnd, IntPtr.Zero, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpShowWindow);
+        SetForegroundWindow(_hwnd);
+    }
+
+    /// <summary>取全进程共享的 WebView2 环境（首次调用时创建，失败不缓存以便重试）</summary>
+    private static async Task<CoreWebView2Environment> GetSharedEnvironmentAsync()
+    {
+        if (_sharedEnvironment is { } ready) return ready;
+        _sharedEnvironmentTask ??= CreateSharedEnvironmentAsync();
+        return await _sharedEnvironmentTask;
+    }
+
+    private static async Task<CoreWebView2Environment> CreateSharedEnvironmentAsync()
+    {
         try
         {
             // WebView2 的运行时数据目录默认在 exe 旁边，装到 Program Files 后不可写会直接初始化失败；
             // 统一放到 %LOCALAPPDATA%\LanhangLite\WebView2，安装到任意目录都可用
-            var userData = System.IO.Path.Combine(
+            var userData = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "LanhangLite",
                 "WebView2");
-            System.IO.Directory.CreateDirectory(userData);
+            Directory.CreateDirectory(userData);
 
             var environment = await CoreWebView2Environment.CreateWithOptionsAsync(null, userData, null);
-            await Browser.EnsureCoreWebView2Async(environment);
-            ConfigureCore(workbench);
-
-            string target;
-            if (workbench)
-            {
-                var launch = await _preflight.PrepareAsync();
-                _token = launch.Token;
-                InjectSessionCookie();
-                target = launch.Url;
-            }
-            else
-            {
-                // 赣青二课是校外独立站点，不走学校网关，直接用桌面浏览器身份
-                target = GqhwUrl;
-            }
-
-            Browser.Source = new Uri(target);
+            _sharedEnvironment = environment;
+            return environment;
         }
-        catch (Exception ex)
+        catch
         {
-            LoadingOverlay.Visibility = Visibility.Collapsed;
-            ShowError($"内嵌浏览器初始化失败：{ex.Message}。请检查系统是否安装了 WebView2 运行时（Win11 自带）。");
+            _sharedEnvironmentTask = null;
+            throw;
         }
     }
 

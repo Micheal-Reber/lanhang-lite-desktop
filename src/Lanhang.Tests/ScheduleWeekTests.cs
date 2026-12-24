@@ -56,7 +56,7 @@ public sealed class ScheduleWeekTests : IDisposable
     {
         SetAnchor(1);
 
-        // 提醒必须用它：钳制后的周次会让整个假期每天早八都响
+        // 学期外的日期不钳制到末周，而是返回 null
         Assert.Null(_week.RawWeekOf(AnchorMonday.AddDays(7 * 30), 1, 1, 20));
     }
 

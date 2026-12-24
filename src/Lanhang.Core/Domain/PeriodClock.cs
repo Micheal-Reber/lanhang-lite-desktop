@@ -4,7 +4,7 @@ namespace Lanhang.Core.Domain;
 /// 作息时间表：节次 → 上课 / 下课钟点。对应 app/schedule/PeriodClock.kt。
 ///
 /// 课表接口只给节次号，不给钟点，全校按这里统一换算。
-/// 网格、提醒、导出、悬浮窗**全部**走这一份，不要在别处再硬编码时间表
+/// 网格、导出**全部**走这一份，不要在别处再硬编码时间表
 /// （Android 侧历史上出现过 3 份副本，改一处漏两处）。
 /// </summary>
 public static class PeriodClock

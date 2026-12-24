@@ -97,12 +97,6 @@ public sealed partial class SchedulePage : Page
         _loaded = true;
 
         await ViewModel.InitializeAsync();
-
-        // 提醒服务复用这份数据，避免它每次轮询都读盘
-        if (ViewModel.Data is { } data)
-        {
-            App.MainWindowRef?.NotifyScheduleChanged(data);
-        }
     }
 
     // ---------------------------------------------------------------- 快捷键

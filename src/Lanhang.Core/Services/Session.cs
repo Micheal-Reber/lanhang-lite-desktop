@@ -46,13 +46,8 @@ public sealed class Session
         public const string Language = "language";
         public const string AnchorAt = "scheduleWeekAnchorAt";
         public const string AnchorWeek = "scheduleWeekAnchorWeek";
-        public const string ReminderEnabled = "reminderEnabled";
-        public const string ReminderLead = "reminderLeadMinutes";
         public const string StartupEnabled = "startupEnabled";
         public const string CloseToTray = "closeToTray";
-        public const string FloatingSchedule = "floatingSchedule";
-        public const string FloatingLeft = "floatingLeft";
-        public const string FloatingTop = "floatingTop";
     }
 
     public string DeviceId { get; }
@@ -152,55 +147,18 @@ public sealed class Session
         set => _store.Set("companyId", value);
     }
 
-    /// <summary>课前提醒总开关</summary>
-    public bool ReminderEnabled
-    {
-        get => _store.GetBool(Keys.ReminderEnabled, true);
-        set => _store.Set(Keys.ReminderEnabled, value);
-    }
-
-    /// <summary>提前量（分钟）：0 / 5 / 10 / 15 / 20 / 30</summary>
-    public int ReminderLeadMinutes
-    {
-        get => _store.GetInt(Keys.ReminderLead, 10);
-        set => _store.Set(Keys.ReminderLead, value);
-    }
-
     public bool StartupEnabled
     {
         get => _store.GetBool(Keys.StartupEnabled, false);
         set => _store.Set(Keys.StartupEnabled, value);
     }
 
-    /// <summary>点关闭按钮时收进托盘（提醒需要进程活着）</summary>
+    /// <summary>点关闭按钮时收进托盘而不是退出</summary>
     public bool CloseToTray
     {
         get => _store.GetBool(Keys.CloseToTray, true);
         set => _store.Set(Keys.CloseToTray, value);
     }
-
-    /// <summary>桌面悬浮课表常驻显示</summary>
-    public bool FloatingSchedule
-    {
-        get => _store.GetBool(Keys.FloatingSchedule, false);
-        set => _store.Set(Keys.FloatingSchedule, value);
-    }
-
-    /// <summary>悬浮窗上次位置（像素；-1 表示未记录，由服务给默认位置）</summary>
-    public int FloatingLeft
-    {
-        get => _store.GetInt(Keys.FloatingLeft, -1);
-        set => _store.Set(Keys.FloatingLeft, value);
-    }
-
-    public int FloatingTop
-    {
-        get => _store.GetInt(Keys.FloatingTop, -1);
-        set => _store.Set(Keys.FloatingTop, value);
-    }
-
-    /// <summary>已经弹过的提醒标记，形如 "2026-12-07|高等数学|1"</summary>
-    public bool WasReminderFired(string key) => _store.GetBool("fired_" + key);
 
     /// <summary>
     /// 「已收进托盘」的提示是否已经弹过。
@@ -211,8 +169,6 @@ public sealed class Session
         get => _store.GetBool("trayHintShown");
         set => _store.Set("trayHintShown", value);
     }
-
-    public void MarkReminderFired(string key) => _store.Set("fired_" + key, true);
 
     public bool IsLoggedIn => !string.IsNullOrEmpty(Token);
 

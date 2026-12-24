@@ -170,25 +170,19 @@ WinUI 应用硬编码品牌色会立刻"不像 Windows"——因为系统里的�
  │ 🖌  应用主题        跟随系统        [▾]   │  SettingsCard
  │ 🌈  使用校徽蓝     跟随系统强调色   [○]  │  SettingsCard + ToggleSwitch
  └──────────────────────────────────────────┘
-提醒
- │ 🔔  课前提醒       开启             [○]  │
- │ ⏱  提前量          10 分钟          [▾]  │  SettingsExpander
 ```
 
 图标：`Segoe Fluent Icons` 16px（`<FontIcon Glyph="&#xE790;"/>`），不要自绘矢量图。
 
 ---
 
-## 6. 托盘 / 悬浮窗 / 通知
+## 6. 托盘 / 通知
 
 | 能力 | 实现 | 备注 |
 |---|---|---|
-| 托盘图标 + 右键菜单 | `H.NotifyIcon.WinUI`（NuGet） | WinUI 3 下唯一成熟的托盘库；菜单项用 `MenuFlyout`（原生） |
-| 桌面悬浮课表 | `AppWindow` + `WS_EX_TOOLWINDOW` + `IsAlwaysOnTop` | 不显示在任务栏；半透明用 `DesktopAcrylicBackdrop` |
-| 课前通知 | `AppNotificationManager`（WindowsAppSDK 1.8 内置） | **未打包应用也能用**，比传统 Win32 Toast 省掉 AUMID 那一堆注册 |
-| 开机自启 | `HKCU\...\Run` 或 `StartupTask` | 未打包用注册表更稳 |
-
-悬浮窗形态：280×160，无边框、圆角 8px、置顶、贴右侧；内容 = 「现在 / 下一节」+ 倒计时 + 一条进度条。右键菜单：固定位置 / 隐藏 / 打开主窗口。
+| 托盘图标 + 右键菜单 | 手写 `Shell_NotifyIcon`（`TrayIcon`） | 不引托盘库，避免版本耦合；user32 没有版本风险 |
+| 关闭收进托盘提示 | `AppNotificationManager`（WindowsAppSDK 1.8 内置） | **未打包应用也能用**；只在首次收进托盘时提醒一次 |
+| 开机自启 | `HKCU\...\Run` | 未打包用注册表更稳 |
 
 ---
 
@@ -196,7 +190,7 @@ WinUI 应用硬编码品牌色会立刻"不像 Windows"——因为系统里的�
 
 | 键 | 行为 |
 |---|---|
-| `Ctrl+1..4` | 切到课表 / 成绩 / 校园网 / 设置 |
+| `Ctrl+1..5` | 切到课表 / 成绩 / 校园网 / 工作圈 / 办事大厅 |
 | `Ctrl+,` | 设置 |
 | `F5` / `Ctrl+R` | 刷新当前页 |
 | `←` `→` | 课表翻周 |
@@ -236,7 +230,7 @@ WinUI 应用硬编码品牌色会立刻"不像 Windows"——因为系统里的�
 | `Snackbar` / Toast | `InfoBar`（可关闭、可带按钮） |
 | `AlertDialog` | `ContentDialog` |
 | 自绘扫码页 | `MediaCapture` + 系统相机预览（后期） |
-| 通知胶囊 / 小组件 | 悬浮窗 + `AppNotification` |
+| 通知胶囊 / 小组件 | 托盘通知（`AppNotification`） |
 
 ---
 

@@ -99,7 +99,7 @@ public partial class App : Application
     /// 单实例保护。
     ///
     /// 没有它的时候：点 ✕ 收进托盘 → 再双击 exe → 又开一个进程 →
-    /// 托盘出现两个图标、提醒响两次，用户以为「上一次已经退出了」。
+    /// 托盘出现两个图标，用户以为「上一次已经退出了」。
     ///
     /// 已有实例时把激活重定向过去（那边的窗口会被提到前台），本进程直接退出。
     /// </summary>
@@ -167,12 +167,9 @@ public partial class App : Application
 
         // ---- 桌面服务 ----
         services.AddSingleton<NotificationService>();
-        services.AddSingleton<ReminderService>();
         services.AddSingleton<ThemeService>();
         services.AddSingleton<CredentialStore>();
         services.AddSingleton<NavigationService>();
-        services.AddSingleton<FloatingScheduleService>();
-        services.AddSingleton<FloatingScheduleWindow>();
         services.AddSingleton<WorkbenchPreflight>();
         services.AddSingleton<WebAppWindowService>();
 

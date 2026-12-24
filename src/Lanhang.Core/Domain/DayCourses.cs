@@ -8,7 +8,7 @@ public sealed record Block(string Name, string Room, int Start, int End, string 
 /// 「某天有哪些课」的唯一实现。对应 app/schedule/DayCourses.kt。
 ///
 /// 周次过滤、单双周、连堂合并、跨午休不合并全在这里。
-/// 课表网格、提醒、导出、悬浮窗都调它，不要各写一份。
+/// 课表网格与导出都调它，不要各写一份。
 /// </summary>
 public static class DayCourses
 {

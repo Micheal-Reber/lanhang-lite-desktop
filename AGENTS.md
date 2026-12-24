@@ -41,7 +41,7 @@ MVVM 边界：
 | View 创建控件、设 Grid 坐标、处理 PasswordBox 明文 | View 里发请求、算周次、拼错误文案 |
 | View 把控件事件转成 ViewModel 的命令/属性赋值 | ViewModel 引用 `Button`/`Grid` 等控件类型 |
 | ViewModel 通过事件通知 View「该重画了」 | ViewModel 直接操作 `GridHost.Children` |
-| Service 里做业务（认证、提醒调度） | 业务逻辑塞进 `MainWindow.xaml.cs` |
+| Service 里做业务（认证、托盘通知） | 业务逻辑塞进 `MainWindow.xaml.cs` |
 
 判断标准：**删掉 XAML 后，这个类还能不能编译**。ViewModel 必须能。
 课表网格是唯一例外：必须创建控件，放在 `Helpers/ScheduleGridRenderer`，输入是
@@ -169,7 +169,7 @@ publish 之后从 Release 的 build 输出补齐，并断言 xbf 数量 > 0，�
 
 `%LOCALAPPDATA%\LanhangLite\`：
 
-- `store.json`：登录态、设置、已弹出的提醒标记
+- `store.json`：登录态、设置
 - `cookies.json`：Cookie（明文，与本机登录会话等价，勿外传）
 - `cache/schedule_*.json`：课表按周缓存
 
