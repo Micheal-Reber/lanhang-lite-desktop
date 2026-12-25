@@ -147,20 +147,28 @@ public sealed class TrayIcon : IDisposable
     [DllImport("user32.dll")]
     private static extern bool DestroyIcon(IntPtr hIcon);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint RegisterWindowMessageW(string lpString);
+
     private readonly string _className;
+    private readonly string _tooltip;
+    private readonly uint _taskbarCreatedMessage;
     private readonly WndProcDelegate _wndProc; // 必须持有引用，否则被 GC 后回调落到野指针
     private readonly Action _onActivate;
     private readonly Action _onExit;
 
     private IntPtr _hwnd;
     private IntPtr _icon;
+    private bool _ownsIcon;
     private bool _added;
 
     public TrayIcon(string tooltip, Action onActivate, Action onExit)
     {
+        _tooltip = tooltip;
         _onActivate = onActivate;
         _onExit = onExit;
         _className = "LanhangTray_" + Guid.NewGuid().ToString("N")[..8];
+        _taskbarCreatedMessage = RegisterWindowMessageW("TaskbarCreated");
         _wndProc = WindowProc;
 
         try
@@ -186,23 +194,12 @@ public sealed class TrayIcon : IDisposable
             if (_hwnd == IntPtr.Zero)
             {
                 Debug.WriteLine($"[tray] CreateWindowEx 失败：{Marshal.GetLastWin32Error()}");
+                UnregisterClassW(_className, hInstance);
                 return;
             }
 
-            _icon = LoadAppIcon();
-
-            var data = new NOTIFYICONDATAW
-            {
-                cbSize = Marshal.SizeOf<NOTIFYICONDATAW>(),
-                hWnd = _hwnd,
-                uID = 1,
-                uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP,
-                uCallbackMessage = WM_TRAYICON,
-                hIcon = _icon,
-                szTip = tooltip,
-            };
-
-            _added = Shell_NotifyIconW(NIM_ADD, ref data);
+            (_icon, _ownsIcon) = LoadAppIcon();
+            _added = AddNotifyIcon();
             if (!_added)
             {
                 Debug.WriteLine("[tray] Shell_NotifyIcon(NIM_ADD) 失败");
@@ -214,10 +211,26 @@ public sealed class TrayIcon : IDisposable
         }
     }
 
+    private bool AddNotifyIcon()
+    {
+        var data = new NOTIFYICONDATAW
+        {
+            cbSize = Marshal.SizeOf<NOTIFYICONDATAW>(),
+            hWnd = _hwnd,
+            uID = 1,
+            uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP,
+            uCallbackMessage = WM_TRAYICON,
+            hIcon = _icon,
+            szTip = _tooltip,
+        };
+
+        return Shell_NotifyIconW(NIM_ADD, ref data);
+    }
+
     /// <summary>托盘创建成功才允许「关闭时收进托盘」，否则用户会关不掉程序</summary>
     public bool IsAvailable => _added;
 
-    private static IntPtr LoadAppIcon()
+    private static (IntPtr Handle, bool Owns) LoadAppIcon()
     {
         // 优先用随包带的 ico，并按系统小图标尺寸取（150% 缩放下托盘要 24px，
         // 直接拿 exe 里最大的图标让系统缩放会糊）
@@ -228,7 +241,7 @@ public sealed class TrayIcon : IDisposable
             {
                 var size = Math.Clamp(GetSystemMetrics(SM_CXSMICON), 16, 64);
                 var fromFile = LoadImageW(IntPtr.Zero, icoPath, IMAGE_ICON, size, size, LR_LOADFROMFILE);
-                if (fromFile != IntPtr.Zero) return fromFile;
+                if (fromFile != IntPtr.Zero) return (fromFile, true);
             }
         }
         catch
@@ -244,8 +257,13 @@ public sealed class TrayIcon : IDisposable
                 var count = ExtractIconExW(exe, 0, out var large, out var small, 1);
                 if (count > 0)
                 {
-                    if (small != IntPtr.Zero) return small;
-                    if (large != IntPtr.Zero) return large;
+                    if (small != IntPtr.Zero)
+                    {
+                        if (large != IntPtr.Zero) DestroyIcon(large);
+                        return (small, true);
+                    }
+
+                    if (large != IntPtr.Zero) return (large, true);
                 }
             }
         }
@@ -255,11 +273,18 @@ public sealed class TrayIcon : IDisposable
         }
 
         const int IDI_APPLICATION = 32512;
-        return LoadIconW(IntPtr.Zero, (IntPtr)IDI_APPLICATION);
+        return (LoadIconW(IntPtr.Zero, (IntPtr)IDI_APPLICATION), false);
     }
 
     private IntPtr WindowProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
     {
+        if (_taskbarCreatedMessage != 0 && msg == _taskbarCreatedMessage && _hwnd != IntPtr.Zero)
+        {
+            // Explorer 重启后系统会广播 TaskbarCreated，此时重新注册托盘图标避免图标永久消失
+            _added = AddNotifyIcon();
+            return IntPtr.Zero;
+        }
+
         if (msg == WM_TRAYICON)
         {
             var mouseMessage = (int)(lParam.ToInt64() & 0xFFFF);
@@ -336,8 +361,12 @@ public sealed class TrayIcon : IDisposable
 
             if (_icon != IntPtr.Zero)
             {
-                DestroyIcon(_icon);
+                if (_ownsIcon)
+                {
+                    DestroyIcon(_icon);
+                }
                 _icon = IntPtr.Zero;
+                _ownsIcon = false;
             }
 
             UnregisterClassW(_className, GetModuleHandleW(null));

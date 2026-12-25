@@ -59,7 +59,8 @@
         <InfoBar Grid.Row="1" IsClosable="True" Title="读取课表"
                  IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
                  Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-                 Severity="{x:Bind ViewModel.IsErrorWarning, Mode=OneWay, Converter={StaticResource BoolToSeverity}}" />
+                 Severity="{x:Bind ViewModel.IsErrorWarning, Mode=OneWay, Converter={StaticResource BoolToSeverity}}"
+                 CloseButtonClick="OnErrorBarClosed" />
 
         <Border Grid.Row="2"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"

@@ -35,7 +35,8 @@
                        Visibility="{x:Bind ViewModel.HasStatus, Mode=OneWay, Converter={StaticResource BoolToVisibility}}" />
 
             <InfoBar Severity="Warning" IsClosable="True" IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
-                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                     CloseButtonClick="OnErrorBarClosed" />
         </StackPanel>
 
         <Grid Grid.Row="2">

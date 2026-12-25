@@ -52,4 +52,7 @@ public sealed partial class LoginPage : Page
             OnLoginClick(this, new RoutedEventArgs());
         }
     }
+
+    private void OnErrorBarClosed(InfoBar sender, object args) =>
+        ViewModel.ErrorMessage = null;
 }

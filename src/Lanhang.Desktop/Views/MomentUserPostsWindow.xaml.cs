@@ -87,4 +87,7 @@ public sealed partial class MomentUserPostsWindow : Window
             new ImageViewerWindow(new List<string> { url }, 0).Activate();
         }
     }
+
+    private void OnErrorBarClosed(Microsoft.UI.Xaml.Controls.InfoBar sender, object args) =>
+        ViewModel.ErrorMessage = null;
 }

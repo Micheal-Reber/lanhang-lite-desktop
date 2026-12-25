@@ -36,4 +36,7 @@ public sealed partial class MomentSearchDialog : ContentDialog
             ViewModel.SearchCommand.Execute(null);
         }
     }
+
+    private void OnErrorBarClosed(InfoBar sender, object args) =>
+        ViewModel.ErrorMessage = null;
 }

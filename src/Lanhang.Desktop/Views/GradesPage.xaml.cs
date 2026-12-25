@@ -38,4 +38,7 @@ public sealed partial class GradesPage : Page
             ViewModel.SelectedTerm = term;
         }
     }
+
+    private void OnErrorBarClosed(InfoBar sender, object args) =>
+        ViewModel.ErrorMessage = null;
 }

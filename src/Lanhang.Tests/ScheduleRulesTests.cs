@@ -115,6 +115,16 @@ public sealed class ScheduleRulesTests
     [InlineData("6-15", 16, false)]
     [InlineData("3", 3, true)]
     [InlineData("3", 4, false)]
+    [InlineData("1-16,18", 1, true)]
+    [InlineData("1-16,18", 16, true)]
+    [InlineData("1-16,18", 17, false)]
+    [InlineData("1-16,18", 18, true)]
+    [InlineData("1-16,18", 19, false)]
+    [InlineData("1-4，6、8-10", 6, true)]
+    [InlineData("1-4，6、8-10", 5, false)]
+    [InlineData("1-4，6、8-10", 9, true)]
+    [InlineData("0", 1, false)]
+    [InlineData("10-5", 7, false)]
     public void 周次区间解析(string range, int week, bool expected)
     {
         var course = new Course { WeekRange = range };

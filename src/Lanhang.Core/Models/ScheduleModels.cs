@@ -70,23 +70,41 @@ public sealed class Course
         var range = WeekRange?.Trim();
         if (string.IsNullOrEmpty(range)) return true;
 
-        try
-        {
-            if (range.Contains('-'))
-            {
-                var parts = range.Split('-');
-                if (parts.Length < 2) return true;
-                var start = int.Parse(parts[0].Trim());
-                var end = int.Parse(parts[1].Trim());
-                return week >= start && week <= end;
-            }
+        var segments = range.Split([',', '，', '、'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (segments.Length == 0) return true;
 
-            return week == int.Parse(range);
-        }
-        catch
+        foreach (var segment in segments)
         {
-            return true;
+            var dash = segment.IndexOf('-');
+            if (dash >= 0)
+            {
+                var startText = segment[..dash].Trim();
+                var endText = segment[(dash + 1)..].Trim();
+                if (!int.TryParse(startText, out var start) || !int.TryParse(endText, out var end))
+                {
+                    return true;
+                }
+
+                if (week >= start && week <= end)
+                {
+                    return true;
+                }
+            }
+            else
+            {
+                if (!int.TryParse(segment, out var single))
+                {
+                    return true;
+                }
+
+                if (week == single)
+                {
+                    return true;
+                }
+            }
         }
+
+        return false;
     }
 
     public bool IsOddEvenValid(int week) => OddEven?.Trim() switch

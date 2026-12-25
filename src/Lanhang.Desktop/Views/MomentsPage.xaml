@@ -18,6 +18,7 @@
     <Grid Padding="24,16,24,24" RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -45,7 +46,12 @@
             </StackPanel>
         </Grid>
 
-        <Border Grid.Row="1" Style="{StaticResource ContentCardStyle}" Padding="0">
+        <InfoBar Grid.Row="1" Severity="Error" IsClosable="True" Title="工作圈"
+                 IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                 Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                 CloseButtonClick="OnErrorBarClosed" />
+
+        <Border Grid.Row="2" Style="{StaticResource ContentCardStyle}" Padding="0">
             <Grid>
                 <ListView x:Name="Posts"
                           ItemsSource="{x:Bind ViewModel.Feeds}"

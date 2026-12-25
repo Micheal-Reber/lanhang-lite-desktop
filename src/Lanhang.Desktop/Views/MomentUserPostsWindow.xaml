@@ -19,7 +19,8 @@
 
         <InfoBar Grid.Row="1" Severity="Error" IsClosable="True"
                  IsOpen="{Binding HasError, Mode=OneWay}"
-                 Message="{Binding ErrorMessage, Mode=OneWay}" />
+                 Message="{Binding ErrorMessage, Mode=OneWay}"
+                 CloseButtonClick="OnErrorBarClosed" />
 
         <Grid Grid.Row="2">
             <ListView ItemsSource="{Binding Feeds}" SelectionMode="None">

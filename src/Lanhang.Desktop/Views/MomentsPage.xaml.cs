@@ -259,4 +259,7 @@ public sealed partial class MomentsPage : Page
 
         return null;
     }
+
+    private void OnErrorBarClosed(InfoBar sender, object args) =>
+        ViewModel.ErrorMessage = null;
 }
