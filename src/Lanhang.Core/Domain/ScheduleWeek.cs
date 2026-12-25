@@ -34,8 +34,8 @@ public sealed class ScheduleWeek
     /// <summary>
     /// **不钳制**的真实周次：null = 这一天不在学期内（假期 / 开学前）。
     ///
-    /// 提醒必须用它：`Current` 末尾的钳制是为「课表页总有周可显示」服务的，
-    /// 假期里它会稳定返回末周，拿它排提醒就是整个暑假每天早八都响。
+    /// 与 `Current` 的钳制行为互补：`Current` 的钳制是为「课表页总有周可显示」服务的，
+    /// 需要区分学期内外时用这个方法。
     /// </summary>
     public int? RawWeekOf(DateTime date, int cachedWeek, int startWeek, int endWeek)
     {

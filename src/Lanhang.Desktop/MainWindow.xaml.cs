@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using Lanhang.Core.Models;
 using Lanhang.Core.Services;
 using Lanhang.Desktop.Services;
 using Lanhang.Desktop.Views;
@@ -26,9 +25,7 @@ public sealed partial class MainWindow : Window
     private readonly Session _session;
     private readonly ThemeService _theme;
     private readonly NavigationService _navigation;
-    private readonly ReminderService _reminders;
     private readonly NotificationService _notifications;
-    private readonly FloatingScheduleService _floating;
     private readonly WebAppWindowService _webApps;
 
     private readonly AppWindow _appWindow;
@@ -43,9 +40,7 @@ public sealed partial class MainWindow : Window
         Session session,
         ThemeService theme,
         NavigationService navigation,
-        ReminderService reminders,
         NotificationService notifications,
-        FloatingScheduleService floating,
         WebAppWindowService webApps)
     {
         InitializeComponent();
@@ -53,9 +48,7 @@ public sealed partial class MainWindow : Window
         _session = session;
         _theme = theme;
         _navigation = navigation;
-        _reminders = reminders;
         _notifications = notifications;
-        _floating = floating;
         _webApps = webApps;
 
         Title = "蓝航 Lite";
@@ -112,7 +105,6 @@ public sealed partial class MainWindow : Window
             Nav.IsPaneVisible = true;
             Nav.IsEnabled = true;
             Nav.SelectedItem = Nav.MenuItems[0];
-            _reminders.ApplyEnabledState();
         }
         else
         {
@@ -123,8 +115,6 @@ public sealed partial class MainWindow : Window
             Nav.IsPaneVisible = false;
             _navigation.NavigateTo<LoginPage>();
         }
-
-        _floating.ApplyEnabledState();
     }
 
     /// <summary>Mica 优先，Win10 回退 Acrylic，再不行纯色</summary>
@@ -166,26 +156,15 @@ public sealed partial class MainWindow : Window
         Nav.IsEnabled = true;
         Nav.SelectedItem = Nav.MenuItems[0];
         _navigation.NavigateTo<SchedulePage>();
-        _reminders.ApplyEnabledState();
-        _floating.ApplyEnabledState();
     }
 
     /// <summary>退出登录后回到登录页</summary>
     public void AfterLogout()
     {
-        _reminders.Stop();
-        _floating.Hide();
         // 同上：切回登录页时导航条要收起，但不能置 Enabled=false（否则登录页控件全部失活）
         Nav.IsPaneVisible = false;
         Nav.SelectedItem = null;
         _navigation.NavigateTo<LoginPage>();
-    }
-
-    /// <summary>课表刷新后推给提醒服务与悬浮窗，省掉轮询读盘</summary>
-    public void NotifyScheduleChanged(ScheduleData data)
-    {
-        _reminders.UpdateSchedule(data);
-        _floating.UpdateSchedule(data);
     }
 
     /// <summary>开机自启（--tray）时直接进托盘，不弹窗前打扰</summary>
@@ -211,7 +190,7 @@ public sealed partial class MainWindow : Window
             if (!_session.TrayHintShown)
             {
                 _notifications.Show("蓝航 Lite 仍在后台运行",
-                    "课前提醒继续生效。要彻底退出，请右键托盘图标选择「退出」。");
+                    "点击托盘图标可重新打开窗口。要彻底退出，请右键托盘图标选择「退出」。");
                 _session.TrayHintShown = true;
             }
         }
@@ -227,7 +206,6 @@ public sealed partial class MainWindow : Window
     public void ExitApp()
     {
         _exiting = true;
-        _reminders.Stop();
         _tray?.Dispose();
         Application.Current.Exit();
     }

@@ -50,48 +50,6 @@
             </StackPanel>
 
             <StackPanel Spacing="4">
-                <TextBlock Text="提醒" Style="{StaticResource SectionHeaderStyle}" />
-
-                <Border Style="{StaticResource SettingsRowStyle}">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Spacing="2">
-                            <TextBlock Text="课前提醒" Style="{StaticResource RowTitleStyle}" />
-                            <TextBlock Text="每节课前弹一条 Windows 通知；寒暑假不响"
-                                       Style="{StaticResource RowDescriptionStyle}" />
-                        </StackPanel>
-                        <ToggleSwitch Grid.Column="1" VerticalAlignment="Center"
-                                      IsOn="{x:Bind ViewModel.ReminderEnabled, Mode=TwoWay}" />
-                    </Grid>
-                </Border>
-
-                <Border Style="{StaticResource SettingsRowStyle}">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Spacing="2">
-                            <TextBlock Text="提前量" Style="{StaticResource RowTitleStyle}" />
-                            <TextBlock Text="0 到 30 分钟；0 表示上课那一刻提醒"
-                                       Style="{StaticResource RowDescriptionStyle}" />
-                        </StackPanel>
-                        <ComboBox Grid.Column="1" Width="140" VerticalAlignment="Center"
-                                  SelectedIndex="{x:Bind ViewModel.LeadMinutesIndex, Mode=TwoWay}">
-                            <ComboBoxItem Content="0 分钟" />
-                            <ComboBoxItem Content="10 分钟" />
-                            <ComboBoxItem Content="15 分钟" />
-                            <ComboBoxItem Content="20 分钟" />
-                            <ComboBoxItem Content="30 分钟" />
-                        </ComboBox>
-                    </Grid>
-                </Border>
-            </StackPanel>
-
-            <StackPanel Spacing="4">
                 <TextBlock Text="窗口" Style="{StaticResource SectionHeaderStyle}" />
 
                 <Border Style="{StaticResource SettingsRowStyle}">
@@ -102,7 +60,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Spacing="2">
                             <TextBlock Text="关闭时收进托盘" Style="{StaticResource RowTitleStyle}" />
-                            <TextBlock Text="提醒需要进程常驻；关掉这个开关，点 ✕ 就是退出"
+                            <TextBlock Text="开启后点 ✕ 收进托盘继续在后台运行；关掉后点 ✕ 直接退出"
                                        Style="{StaticResource RowDescriptionStyle}" />
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1" VerticalAlignment="Center"
@@ -123,42 +81,6 @@
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1" VerticalAlignment="Center"
                                       IsOn="{x:Bind ViewModel.StartupEnabled, Mode=TwoWay}" />
-                    </Grid>
-                </Border>
-
-                <Border Style="{StaticResource SettingsRowStyle}">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Spacing="2">
-                            <TextBlock Text="桌面悬浮课表" Style="{StaticResource RowTitleStyle}" />
-                            <TextBlock Text="在桌面角落常驻一张小卡片，显示正在上 / 下一节课与倒计时；拖动可移动，右键可隐藏"
-                                       Style="{StaticResource RowDescriptionStyle}" />
-                        </StackPanel>
-                        <ToggleSwitch Grid.Column="1" VerticalAlignment="Center"
-                                      IsOn="{x:Bind ViewModel.FloatingSchedule, Mode=TwoWay}" />
-                    </Grid>
-                </Border>
-            </StackPanel>
-
-            <StackPanel Spacing="4">
-                <TextBlock Text="服务" Style="{StaticResource SectionHeaderStyle}" />
-
-                <Border Style="{StaticResource SettingsRowStyle}">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Spacing="2">
-                            <TextBlock Text="办事大厅" Style="{StaticResource RowTitleStyle}" />
-                            <TextBlock Text="用系统浏览器打开学校办事大厅（登录态不共享，需重新登录一次）"
-                                       Style="{StaticResource RowDescriptionStyle}" />
-                        </StackPanel>
-                        <Button Grid.Column="1" Content="打开" VerticalAlignment="Center"
-                                Command="{x:Bind ViewModel.OpenWorkHallCommand}" />
                     </Grid>
                 </Border>
             </StackPanel>

@@ -24,7 +24,7 @@ src/Lanhang.Core/        协议与规则，零 UI 依赖，可被测试与自测
 src/Lanhang.Desktop/     WinUI 3 应用
   Views/                 XAML + 极薄 code-behind
   ViewModels/            界面状态与交互逻辑（ObservableObject / RelayCommand）
-  Services/              桌面专属：托盘、通知、提醒、主题、开机自启、导航
+  Services/              桌面专属：托盘、通知、主题、开机自启、导航、网页窗口
   Helpers/               纯 View 层的复用代码（课表网格绘制）
   Converters/            IValueConverter
   Resources/             样式与主题（全应用唯一收口处）
@@ -43,7 +43,7 @@ src/Lanhang.SelfTest/    联网冒烟测试（需要真实网络，不进 CI）
 | View 创建控件、设 Grid 坐标、处理 PasswordBox 明文 | View 里发请求、算周次、拼错误文案 |
 | View 把控件事件转成 ViewModel 的命令/属性赋值 | ViewModel 引用 `Button`/`Grid` 等控件类型 |
 | ViewModel 通过事件通知 View「该重画了」 | ViewModel 直接操作 `GridHost.Children` |
-| Service 里做业务（认证、提醒调度） | 业务逻辑塞进 `MainWindow.xaml.cs` |
+| Service 里做业务（认证、托盘通知） | 业务逻辑塞进 `MainWindow.xaml.cs` |
 
 判断标准：**删掉 XAML 后，这个类还能不能编译**。ViewModel 必须能。
 

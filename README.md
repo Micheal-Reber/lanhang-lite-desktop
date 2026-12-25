@@ -25,7 +25,7 @@ src/
   Lanhang.Desktop/         # WinUI 3 应用
     Views/                 # XAML + 极薄 code-behind
     ViewModels/            # 界面状态与交互（ObservableObject / RelayCommand）
-    Services/              # 托盘、通知、提醒、主题、自启、导航
+    Services/              # 托盘、通知、主题、自启、导航、网页窗口
     Helpers/               # 课表网格绘制（纯 View 层复用）
     Converters/            # 值转换器
     Resources/Styles.xaml  # 全应用唯一的样式收口处
@@ -83,17 +83,15 @@ bash installer/build-installer.sh          # 默认取 dist/ 下最新目录、�
 - **校园网认证**：深澜 5.2 原生协议（ac_id / 身份域探测 → get_challenge → srun_portal），
   含 XXTEA 变体与自定义 base64；密码用 Windows DPAPI 加密保存；支持查询在线状态与下线
 - **工作圈**：时间线、发布（文本 + 9 图）、点赞、评论、删除、个人主页、互动消息、搜索、过滤
-- 课前提醒：托盘常驻轮询，学期外不响，睡眠唤醒后只补 5 分钟内的
+- 办事大厅 / 赣青二课：独立 WebView2 窗口（手机视口、办事大厅带伪装 UA 与会话注入）
 - 托盘图标 + 原生右键菜单、关闭收进托盘、开机自启（HKCU Run 键）
 - Mica / Acrylic 回退、自绘 48px 标题栏、亮暗跟随系统、系统强调色
-- 设置页：主题、提醒开关与提前量、托盘行为、自启动、账号
+- 设置页：主题、托盘行为、自启动、账号
 
 ## 未实现（下一步）
 
 | 项 | 说明 |
 |---|---|
-| 办事大厅 / 赣青二课 | 计划用系统浏览器打开（内嵌 WebView2 要多写约 300 行 COM 包装，见规范 §6.3） |
-| 桌面悬浮课表 | 规范 §6 已设计（AppWindow + 置顶 + Acrylic），未开始 |
 | 自建课程 / 导出 .ics / .csv | core 里的 `Block`/`DayCourses` 已支持额外课程层，UI 与导出器未做 |
 | 私信 IM | 不做（融云无桌面端 SDK） |
 
@@ -158,7 +156,7 @@ python tools/make-icon.py "路径/logo.png"
 
 `%LOCALAPPDATA%\LanhangLite\`
 
-- `store.json`：登录态、设置、已弹出的提醒标记
+- `store.json`：登录态、设置
 - `cookies.json`：Cookie（明文，与本机登录会话等价，勿外传）
 - `cache/schedule_*.json`：课表按周缓存
 - `cache/images/`：工作圈显示用的本地图片缓存，上限约 192 MB；可能包含已浏览动态中的图片
