@@ -221,7 +221,7 @@ public sealed partial class SchedulePage : Page
         CourseStartCombo.SelectedIndex = 0;
         CourseEndCombo.SelectedIndex = 1;
         CourseWeekStartCombo.SelectedIndex = 0;
-        CourseWeekEndCombo.SelectedIndex = Math.Min(Math.Max(ViewModel.EndWeek, 1), maxWeek - 1);
+        CourseWeekEndCombo.SelectedIndex = Math.Clamp(ViewModel.EndWeek - 1, 0, maxWeek - 1);
     }
 
     private void OnSaveLocalCourse(ContentDialog sender, ContentDialogButtonClickEventArgs args)
@@ -313,4 +313,7 @@ public sealed partial class SchedulePage : Page
             LocalCourseList.Items.Add(row);
         }
     }
+
+    private void OnErrorBarClosed(InfoBar sender, object args) =>
+        ViewModel.ErrorMessage = null;
 }

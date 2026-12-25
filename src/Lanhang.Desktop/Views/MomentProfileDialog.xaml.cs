@@ -35,4 +35,7 @@ public sealed partial class MomentProfileDialog : ContentDialog
             MomentUserPostsWindow.OpenFor(_postsViewModel, ViewModel.UserId, ViewModel.DisplayName);
         }
     }
+
+    private void OnErrorBarClosed(InfoBar sender, object args) =>
+        ViewModel.ErrorMessage = null;
 }

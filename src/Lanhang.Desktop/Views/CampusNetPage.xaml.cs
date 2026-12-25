@@ -52,4 +52,7 @@ public sealed partial class CampusNetPage : Page
             ViewModel.DisconnectCommand.Execute(null);
         }
     }
+
+    private void OnErrorBarClosed(InfoBar sender, object args) =>
+        ViewModel.ErrorMessage = null;
 }

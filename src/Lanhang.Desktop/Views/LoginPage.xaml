@@ -49,7 +49,8 @@
 
                     <InfoBar Severity="Error" IsClosable="True" Title="登录失败"
                              IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
-                             Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+                             Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                             CloseButtonClick="OnErrorBarClosed" />
                 </StackPanel>
             </Border>
         </ScrollViewer>

@@ -24,14 +24,26 @@ public sealed partial class PublishMomentDialog : ContentDialog
 
         // 按钮可用性跟着状态走（ContentDialog 的 IsPrimaryButtonEnabled 不是 DP 绑定友好的，
         // 用属性变化事件手动同步最直接）
-        ViewModel.PropertyChanged += (_, _) => SyncPrimaryButton();
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         PrimaryButtonClick += OnPrimaryButtonClick;
+        Closed += OnDialogClosed;
     }
 
     public PublishMomentViewModel ViewModel { get; }
 
     /// <summary>发布成功（带 feed_id）</summary>
     public event EventHandler<string>? Published;
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) =>
+        SyncPrimaryButton();
+
+    private void OnDialogClosed(ContentDialog sender, ContentDialogClosedEventArgs args)
+    {
+        ViewModel.Published -= OnPublished;
+        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        PrimaryButtonClick -= OnPrimaryButtonClick;
+        Closed -= OnDialogClosed;
+    }
 
     private void SyncPrimaryButton()
     {
@@ -90,4 +102,7 @@ public sealed partial class PublishMomentDialog : ContentDialog
         ViewModel.Reset();
         SyncPrimaryButton();
     }
+
+    private void OnErrorBarClosed(InfoBar sender, object args) =>
+        ViewModel.ErrorMessage = null;
 }

@@ -118,6 +118,12 @@ public sealed partial class MomentsViewModel : ObservableObject
     /// <summary>userId → 展示信息。一次请求补全整页，不要一个人一个请求。</summary>
     private readonly Dictionary<string, MomentPerson> _people = new();
 
+    /// <summary>服务端已返回过的 feed_id，用于去重（避免 O(N·M) 扫描过滤后的列表）</summary>
+    private readonly HashSet<string> _seenFeedIds = new();
+
+    /// <summary>服务端原始时间线最后一条 feed_id，与本地过滤解耦，防止整页被过滤时翻页中断</summary>
+    private string? _rawLastFeedId;
+
     /// <summary>时间线数据。必须是 ObservableCollection，否则增删不会刷新 ListView。</summary>
     public ObservableCollection<MomentFeedItem> Feeds { get; } = new();
 
@@ -207,7 +213,10 @@ public sealed partial class MomentsViewModel : ObservableObject
             var items = await BuildItemsAsync(rawFeeds, ct);
 
             Feeds.Clear();
+            _seenFeedIds.Clear();
             HiddenCount = 0;
+            foreach (var id in feedIds) _seenFeedIds.Add(id);
+            _rawLastFeedId = feedIds.Count > 0 ? feedIds[^1] : null;
             foreach (var item in items) Feeds.Add(item);
 
             HasMore = feedIds.Count >= PageSize;
@@ -230,19 +239,22 @@ public sealed partial class MomentsViewModel : ObservableObject
     /// <summary>滚动到底部时调用；内部自己挡重复请求</summary>
     public async Task LoadMoreIfNeededAsync()
     {
-        if (IsBusy || !HasMore || Feeds.Count == 0) return;
+        if (IsBusy || !HasMore || string.IsNullOrEmpty(_rawLastFeedId)) return;
 
         var startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         IsLoadingMore = true;
 
         try
         {
-            var lastFeedId = Feeds[^1].FeedId;
             var ct = _pageLifetime.Token;
-            var feedIds = await _moments.GetTimeLineAsync(lastFeedId, PageSize, ct);
+            var feedIds = await _moments.GetTimeLineAsync(_rawLastFeedId, PageSize, ct);
+            if (feedIds.Count > 0)
+            {
+                _rawLastFeedId = feedIds[^1];
+            }
 
             // 服务端可能回同一批（没有新内容），此时别再追加
-            var fresh = feedIds.Where(id => Feeds.All(f => f.FeedId != id)).ToList();
+            var fresh = feedIds.Where(id => _seenFeedIds.Add(id)).ToList();
             if (fresh.Count == 0)
             {
                 HasMore = false;

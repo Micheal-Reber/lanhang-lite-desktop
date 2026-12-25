@@ -23,6 +23,7 @@
                         VerticalAlignment="Center" Spacing="8">
                 <ComboBox x:Name="TermBox" Width="240" DisplayMemberPath="Name"
                           ItemsSource="{x:Bind ViewModel.Terms}"
+                          SelectedItem="{x:Bind ViewModel.SelectedTerm, Mode=OneWay}"
                           SelectionChanged="OnTermSelectionChanged"
                           PlaceholderText="选择学期"
                           IsEnabled="{x:Bind ViewModel.IsInteractive, Mode=OneWay}" />
@@ -36,7 +37,8 @@
 
         <InfoBar Grid.Row="1" Severity="Error" IsClosable="True" Title="读取成绩失败"
                  IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
-                 Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+                 Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                 CloseButtonClick="OnErrorBarClosed" />
 
         <Grid Grid.Row="2" ColumnSpacing="12">
             <Grid.ColumnDefinitions>

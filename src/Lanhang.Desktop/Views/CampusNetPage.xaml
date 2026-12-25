@@ -23,7 +23,8 @@
 
             <InfoBar Severity="Error" IsClosable="True" Title="校园网"
                      IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
-                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                     CloseButtonClick="OnErrorBarClosed" />
 
             <!-- 状态卡 -->
             <Border Style="{StaticResource ContentCardStyle}">

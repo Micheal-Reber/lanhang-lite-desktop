@@ -96,7 +96,7 @@ public sealed partial class GradesViewModel : ObservableObject
             SelectedTerm = current;
             _suppressTermReload = false;
 
-            await LoadScoresAsync(current, _pageLifetime.Token);
+            await LoadScoresCoreAsync(current, _pageLifetime.Token);
         }
         catch (OperationCanceledException) when (_pageLifetime.IsCancellationRequested)
         {
@@ -132,14 +132,7 @@ public sealed partial class GradesViewModel : ObservableObject
 
         try
         {
-            var scores = await _repository.GetScoresAsync(term.Id ?? "", ct);
-            Scores.Clear();
-            foreach (var score in scores) Scores.Add(score);
-
-            UpdateStats(scores);
-            TermHint = scores.Count == 0
-                ? $"{term.Name} · 这个学期还没有成绩（期中属正常）"
-                : term.Name ?? "";
+            await LoadScoresCoreAsync(term, ct);
         }
         catch (OperationCanceledException) when (_pageLifetime.IsCancellationRequested)
         {
@@ -152,6 +145,18 @@ public sealed partial class GradesViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    private async Task LoadScoresCoreAsync(TermInfo term, CancellationToken ct)
+    {
+        var scores = await _repository.GetScoresAsync(term.Id ?? "", ct);
+        Scores.Clear();
+        foreach (var score in scores) Scores.Add(score);
+
+        UpdateStats(scores);
+        TermHint = scores.Count == 0
+            ? $"{term.Name} · 这个学期还没有成绩（期中属正常）"
+            : term.Name ?? "";
     }
 
     private void UpdateStats(System.Collections.Generic.List<GradeItem> scores)
