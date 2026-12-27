@@ -13,6 +13,7 @@ public sealed class MiniappApi
     private readonly LanhangHttp _http;
     private readonly Session _session;
     private readonly RceApi _rce;
+    private readonly SemaphoreSlim _handshakeLock = new(1, 1);
 
     public MiniappApi(LanhangHttp http, Session session, RceApi rce)
     {
@@ -43,6 +44,19 @@ public sealed class MiniappApi
     /// <summary>走 go.nchu.edu.cn 网关换 miniapp 会话</summary>
     public async Task<bool> HandshakeAsync(CancellationToken ct = default)
     {
+        await _handshakeLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await HandshakeCoreAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _handshakeLock.Release();
+        }
+    }
+
+    private async Task<bool> HandshakeCoreAsync(CancellationToken ct)
+    {
         if (!Jwt.IsFresh(_session.LdapToken))
         {
             try
@@ -53,7 +67,7 @@ public sealed class MiniappApi
                     _session.LdapToken = refreshed;
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 // 10108 = 主 API 会话已失效（no login）。此时不能带着空 Token 继续握手：
                 // 网关会 302 到 Error/Error.aspx?code=20000，最终 200 但内容是
@@ -111,11 +125,20 @@ public sealed class MiniappApi
         if (string.IsNullOrWhiteSpace(body))
         {
             _http.Log?.Invoke($"{dumpName} 返回空 body，重新握手后重试");
-            _http.Cookies.ClearMatching("miniapp");
-
-            if (!await HandshakeAsync(ct).ConfigureAwait(false))
+            await _handshakeLock.WaitAsync(ct).ConfigureAwait(false);
+            try
             {
-                throw new ApiException(-1, "登录已过期：请在设置页退出登录后重新登录（若刚登录过，请确认校园网可达）");
+                // 串行化清 Cookie 与握手，防止并发请求把另一个请求刚建立的会话清掉
+                _http.Cookies.ClearMatching("miniapp");
+
+                if (!await HandshakeCoreAsync(ct).ConfigureAwait(false))
+                {
+                    throw new ApiException(-1, "登录已过期：请在设置页退出登录后重新登录（若刚登录过，请确认校园网可达）");
+                }
+            }
+            finally
+            {
+                _handshakeLock.Release();
             }
 
             body = await FetchOnceAsync(url, ct).ConfigureAwait(false);

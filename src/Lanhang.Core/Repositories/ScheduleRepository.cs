@@ -16,6 +16,7 @@ public sealed class ScheduleRepository
     private readonly MiniappApi _miniapp;
     private readonly Session _session;
     private readonly string _cacheDir;
+    private readonly object _fileLock = new();
 
     public ScheduleRepository(MiniappApi miniapp, Session session, string cacheDir)
     {
@@ -68,7 +69,10 @@ public sealed class ScheduleRepository
 
         try
         {
-            File.WriteAllText(FileFor(week), raw);
+            lock (_fileLock)
+            {
+                AtomicFile.WriteAllText(FileFor(week), raw);
+            }
         }
         catch
         {
@@ -83,6 +87,24 @@ public sealed class ScheduleRepository
         }
 
         return data;
+    }
+
+    /// <summary>退出登录时清理全部按周课表缓存，防止切换账号后看到旧课表。</summary>
+    public void ClearCache()
+    {
+        try
+        {
+            lock (_fileLock)
+            {
+                foreach (var file in Directory.GetFiles(_cacheDir, "schedule_*.json"))
+                {
+                    File.Delete(file);
+                }
+            }
+        }
+        catch
+        {
+        }
     }
 
     private static ScheduleData Parse(string raw)

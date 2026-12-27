@@ -346,16 +346,25 @@ public sealed class CampusNetApi
     /// `info` 的明文 JSON。**键序必须固定**（username/password/ip/acid/enc_ver），
     /// 因为整串会被加密后当签名参数，服务端按这个顺序解。
     /// </summary>
-    internal static string BuildInfoJson(string username, string password, string ip, string acId) =>
-        "{\"username\":\"" + Escape(username) +
-        "\",\"password\":\"" + Escape(password) +
-        "\",\"ip\":\"" + Escape(ip) +
-        "\",\"acid\":\"" + Escape(acId) +
-        "\",\"enc_ver\":\"" + EncVer + "\"}";
+    internal static string BuildInfoJson(string username, string password, string ip, string acId)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions
+        {
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        }))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("username", username);
+            writer.WriteString("password", password);
+            writer.WriteString("ip", ip);
+            writer.WriteString("acid", acId);
+            writer.WriteString("enc_ver", EncVer);
+            writer.WriteEndObject();
+        }
 
-    private static string Escape(string text) => text
-        .Replace("\\", "\\\\")
-        .Replace("\"", "\\\"");
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
 
     // ==================== 请求与解析 ====================
 
@@ -386,6 +395,10 @@ public sealed class CampusNetApi
         {
             Log?.Invoke($"call {path} 失败：{ex.GetType().Name} {ex.Message}");
             throw new ApiException(-1, "未连接校园网（门户 10.1.88.4 不可达）", ex.Message);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (TaskCanceledException)
         {

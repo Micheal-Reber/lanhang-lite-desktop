@@ -16,6 +16,8 @@ namespace Lanhang.Core.Services;
 /// </summary>
 public sealed class CookieJar
 {
+    private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
+
     private readonly object _lock = new();
     private readonly List<CookieRecord> _cookies = new();
     private readonly string _path;
@@ -65,11 +67,13 @@ public sealed class CookieJar
     {
         try
         {
+            string json;
             lock (_lock)
             {
-                File.WriteAllText(_path, JsonSerializer.Serialize(_cookies,
-                    new JsonSerializerOptions { WriteIndented = true }));
+                json = JsonSerializer.Serialize(_cookies, WriteOptions);
             }
+
+            AtomicFile.WriteAllText(_path, json);
         }
         catch
         {
@@ -79,19 +83,22 @@ public sealed class CookieJar
     /// <summary>把响应里的 Set-Cookie 收进来（可能有多条）</summary>
     public void StoreFromResponse(Uri requestUri, IEnumerable<string> setCookieHeaders)
     {
-        var changed = false;
+        string? jsonToSave = null;
         lock (_lock)
         {
+            var changed = false;
             foreach (var raw in setCookieHeaders)
             {
                 var record = Parse(raw, requestUri);
                 if (record is null) continue;
 
-                // 删除语义：Max-Age<=0 或 Expires 已过 → 移除同名同域
+                // 删除语义：Max-Age<=0 或 Expires 已过 → 移除同名同域同路径
                 if (record.Expires is { } exp && exp <= DateTime.UtcNow)
                 {
                     _cookies.RemoveAll(c =>
-                        c.Name == record.Name && string.Equals(c.Domain, record.Domain, StringComparison.OrdinalIgnoreCase));
+                        c.Name == record.Name &&
+                        string.Equals(c.Domain, record.Domain, StringComparison.OrdinalIgnoreCase) &&
+                        c.Path == record.Path);
                     changed = true;
                     continue;
                 }
@@ -103,9 +110,23 @@ public sealed class CookieJar
                 _cookies.Add(record);
                 changed = true;
             }
+
+            if (changed)
+            {
+                jsonToSave = JsonSerializer.Serialize(_cookies, WriteOptions);
+            }
         }
 
-        if (changed) Save();
+        if (jsonToSave is not null)
+        {
+            try
+            {
+                AtomicFile.WriteAllText(_path, jsonToSave);
+            }
+            catch
+            {
+            }
+        }
     }
 
     private static CookieRecord? Parse(string header, Uri requestUri)
@@ -147,11 +168,19 @@ public sealed class CookieJar
                     }
                     break;
                 case "max-age":
-                    if (long.TryParse(val, out var seconds))
+                    if (long.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds))
                     {
-                        record.Expires = seconds <= 0
-                            ? DateTime.UnixEpoch
-                            : DateTime.UtcNow.AddSeconds(seconds);
+                        if (seconds <= 0)
+                        {
+                            record.Expires = DateTime.UnixEpoch;
+                        }
+                        else
+                        {
+                            var maxSeconds = (DateTime.MaxValue - DateTime.UtcNow).TotalSeconds;
+                            record.Expires = seconds >= maxSeconds
+                                ? DateTime.MaxValue
+                                : DateTime.UtcNow.AddSeconds(seconds);
+                        }
                     }
                     break;
                 case "secure":
@@ -177,9 +206,13 @@ public sealed class CookieJar
     /// <summary>给某个 URL 拼 Cookie 头；没有匹配的返回 null</summary>
     public string? HeaderFor(Uri uri)
     {
+        var now = DateTime.UtcNow;
         lock (_lock)
         {
-            var matched = _cookies.Where(c => Matches(c, uri)).ToList();
+            var matched = _cookies
+                .Where(c => (c.Expires is null || c.Expires > now) && Matches(c, uri))
+                .OrderByDescending(c => c.Path.Length)
+                .ToList();
             if (matched.Count == 0) return null;
             return string.Join("; ", matched.Select(c => $"{c.Name}={c.Value}"));
         }
@@ -236,7 +269,7 @@ public sealed class CookieJar
     {
         lock (_lock)
         {
-            _cookies.RemoveAll(c => c.Domain.Contains(domainPart));
+            _cookies.RemoveAll(c => c.Domain.Contains(domainPart, StringComparison.OrdinalIgnoreCase));
         }
         Save();
     }

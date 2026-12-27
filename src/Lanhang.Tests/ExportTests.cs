@@ -105,6 +105,49 @@ public class ExportTests
         Assert.Contains("\"数学,分析\"", lines[1]);
     }
 
+    [Theory]
+    [InlineData("=1+1", "'=1+1")]
+    [InlineData("+CMD", "'+CMD")]
+    [InlineData("-10", "'-10")]
+    [InlineData("@SUM(A1)", "'@SUM(A1)")]
+    public void CSV_防公式注入前置单引号(string name, string expected)
+    {
+        var context = new ScheduleExporter.Context(
+            SampleData(weekRange: "1-1", name: name), new DateTime(2026, 2, 23), 1, 1, []);
+
+        var lines = ScheduleExporter.BuildCsv(context).TrimEnd().Split("\r\n");
+
+        Assert.StartsWith(expected + ",", lines[1]);
+    }
+
+    [Fact]
+    public void ICS_超长中文行按UTF8字节折叠()
+    {
+        var longName = string.Concat(Enumerable.Repeat("机器学习导论", 8));
+        var context = new ScheduleExporter.Context(
+            SampleData(weekRange: "1-1", name: longName), new DateTime(2026, 2, 23), 1, 1, []);
+
+        var ics = ScheduleExporter.BuildIcs(context);
+        Assert.Contains("\r\n ", ics);
+
+        foreach (var line in ics.Split("\r\n", StringSplitOptions.RemoveEmptyEntries))
+        {
+            Assert.True(System.Text.Encoding.UTF8.GetByteCount(line) <= 75,
+                $"ICS 行超过 75 字节：{line}");
+        }
+    }
+
+    [Fact]
+    public void ICS_独立回车被转义()
+    {
+        var context = new ScheduleExporter.Context(
+            SampleData(weekRange: "1-1", name: "高等\r数学"), new DateTime(2026, 2, 23), 1, 1, []);
+
+        var ics = ScheduleExporter.BuildIcs(context);
+
+        Assert.Contains("SUMMARY:高等\\n数学", ics);
+    }
+
     private static int Count(string text, string needle)
     {
         var count = 0;
