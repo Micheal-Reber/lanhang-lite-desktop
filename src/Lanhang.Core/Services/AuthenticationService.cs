@@ -1,3 +1,5 @@
+using Lanhang.Core.Repositories;
+
 namespace Lanhang.Core.Services;
 
 /// <summary>
@@ -11,12 +13,21 @@ public sealed class AuthenticationService
     private readonly RceApi _rce;
     private readonly Session _session;
     private readonly CookieJar _cookies;
+    private readonly MomentsApi _moments;
+    private readonly ScheduleRepository _schedules;
 
-    public AuthenticationService(RceApi rce, Session session, CookieJar cookies)
+    public AuthenticationService(
+        RceApi rce,
+        Session session,
+        CookieJar cookies,
+        MomentsApi moments,
+        ScheduleRepository schedules)
     {
         _rce = rce;
         _session = session;
         _cookies = cookies;
+        _moments = moments;
+        _schedules = schedules;
     }
 
     /// <returns>成功返回 null，失败返回给人看的错误</returns>
@@ -35,6 +46,10 @@ public sealed class AuthenticationService
         {
             return $"网络不可达：{ex.Message}（先确认连着校园网或能访问学校服务）";
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (TaskCanceledException)
         {
             return "请求超时，请检查网络后重试";
@@ -51,6 +66,8 @@ public sealed class AuthenticationService
     {
         _session.Clear();
         _cookies.Clear();
+        _moments.ClearAuthorization();
+        _schedules.ClearCache();
     }
 
     private static string Translate(ApiException ex) => ex.Code switch

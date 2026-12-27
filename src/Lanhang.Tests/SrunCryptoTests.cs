@@ -98,6 +98,15 @@ public sealed class SrunCryptoTests
         Assert.Contains("""a\"b""", json);
         Assert.Contains("""c\\d""", json);
     }
+
+    [Fact]
+    public void info会转义控制字符()
+    {
+        var json = CampusNetApi.BuildInfoJson("user", "p\n\t\"\\", "1.1.1.1", "1");
+
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        Assert.Equal("p\n\t\"\\", doc.RootElement.GetProperty("password").GetString());
+    }
 }
 
 /// <summary>门户登录页的身份域下拉解析。</summary>

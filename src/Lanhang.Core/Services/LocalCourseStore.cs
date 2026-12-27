@@ -15,11 +15,46 @@ public sealed class LocalCourseStore
     private const string StoreKey = "localCourses";
 
     private readonly AppStore _store;
+    private readonly object _lock = new();
     private List<LocalCourse>? _cache;
 
     public LocalCourseStore(AppStore store) => _store = store;
 
     public IReadOnlyList<LocalCourse> All()
+    {
+        lock (_lock)
+        {
+            return LoadLocked().ToList();
+        }
+    }
+
+    public void Add(LocalCourse course)
+    {
+        lock (_lock)
+        {
+            var list = new List<LocalCourse>(LoadLocked()) { course };
+            SaveLocked(list);
+        }
+    }
+
+    public void Remove(string id)
+    {
+        lock (_lock)
+        {
+            SaveLocked(LoadLocked().Where(c => c.Id != id));
+        }
+    }
+
+    /// <summary>该周生效的自建课程块（与学校课程同一套 Block 口径，供 DayCourses 合并）</summary>
+    public IReadOnlyList<Block> BlocksFor(int week)
+    {
+        lock (_lock)
+        {
+            return LoadLocked().Where(c => c.IsWeekValid(week)).Select(c => c.ToBlock()).ToList();
+        }
+    }
+
+    private List<LocalCourse> LoadLocked()
     {
         if (_cache is not null) return _cache;
 
@@ -39,22 +74,7 @@ public sealed class LocalCourseStore
         return _cache;
     }
 
-    public void Add(LocalCourse course)
-    {
-        var list = new List<LocalCourse>(All()) { course };
-        Save(list);
-    }
-
-    public void Remove(string id)
-    {
-        Save(All().Where(c => c.Id != id));
-    }
-
-    /// <summary>该周生效的自建课程块（与学校课程同一套 Block 口径，供 DayCourses 合并）</summary>
-    public IReadOnlyList<Block> BlocksFor(int week) =>
-        All().Where(c => c.IsWeekValid(week)).Select(c => c.ToBlock()).ToList();
-
-    private void Save(IEnumerable<LocalCourse> items)
+    private void SaveLocked(IEnumerable<LocalCourse> items)
     {
         _cache = items.ToList();
         _store.Set(StoreKey, JsonSerializer.Serialize(_cache, RceJson.Options));

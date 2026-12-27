@@ -91,4 +91,53 @@ public sealed class CookieJarTests : IDisposable
         Assert.Contains("sid=1", jar.HeaderFor(new Uri("https://miniapp.app.nchu.edu.cn/api/common")));
         Assert.Null(jar.HeaderFor(new Uri("https://example.com/")));
     }
+
+    [Fact]
+    public void 最长路径Cookie排在前面()
+    {
+        var jar = new CookieJar(_dir);
+        jar.StoreFromResponse(new Uri(ApiUrl),
+        [
+            "a=root; Path=/",
+            "b=api; Path=/api",
+        ]);
+
+        var header = jar.HeaderFor(new Uri(ApiUrl));
+        Assert.Equal("b=api; a=root", header);
+    }
+
+    [Fact]
+    public void 删除Cookie只影响相同路径()
+    {
+        var jar = new CookieJar(_dir);
+        jar.StoreFromResponse(new Uri(ApiUrl),
+        [
+            "sid=root; Path=/",
+            "sid=api; Path=/api",
+        ]);
+
+        jar.StoreFromResponse(new Uri(ApiUrl), ["sid=; Path=/api; Max-Age=0"]);
+
+        Assert.Equal("sid=root", jar.HeaderFor(new Uri(ApiUrl)));
+    }
+
+    [Fact]
+    public void ClearMatching忽略大小写()
+    {
+        var jar = new CookieJar(_dir);
+        jar.StoreFromResponse(new Uri("http://MINIAPP.app.nchu.edu.cn/api/common"), ["_uuid=xyz; Path=/"]);
+
+        jar.ClearMatching("miniapp");
+
+        Assert.Null(jar.HeaderFor(new Uri("http://miniapp.app.nchu.edu.cn/api/common")));
+    }
+
+    [Fact]
+    public void 超大MaxAge不抛异常()
+    {
+        var jar = new CookieJar(_dir);
+        jar.StoreFromResponse(new Uri(ApiUrl), ["keep=1; Path=/; Max-Age=999999999999999999"]);
+
+        Assert.Contains("keep=1", jar.HeaderFor(new Uri(ApiUrl)));
+    }
 }

@@ -50,16 +50,16 @@ public static class ScheduleExporter
             sb.Append("DTSTAMP:").Append(stamp).Append("\r\n");
             sb.Append("DTSTART:").Append(start.ToString("yyyyMMddTHHmmss")).Append("\r\n");
             sb.Append("DTEND:").Append(end.ToString("yyyyMMddTHHmmss")).Append("\r\n");
-            sb.Append("SUMMARY:").Append(Escape(item.Block.Name)).Append("\r\n");
+            AppendFoldedLine(sb, "SUMMARY:" + Escape(item.Block.Name));
 
             if (!string.IsNullOrWhiteSpace(item.Block.Room))
             {
-                sb.Append("LOCATION:").Append(Escape(item.Block.Room)).Append("\r\n");
+                AppendFoldedLine(sb, "LOCATION:" + Escape(item.Block.Room));
             }
 
             if (!string.IsNullOrWhiteSpace(item.Block.Teacher))
             {
-                sb.Append("DESCRIPTION:").Append(Escape(item.Block.Teacher)).Append("\r\n");
+                AppendFoldedLine(sb, "DESCRIPTION:" + Escape(item.Block.Teacher));
             }
 
             sb.Append("END:VEVENT\r\n");
@@ -123,7 +123,7 @@ public static class ScheduleExporter
     /// <summary>UID 里的稳定哈希：同一门课每次导出得到相同前缀，重复导入不会翻倍</summary>
     private static string StableHash(Item item)
     {
-        var seed = $"{item.Block.Name}|{item.Block.Room}|{item.Block.Start}|{item.Block.End}|{item.DayIndex}";
+        var seed = $"{item.Block.Name}|{item.Block.Teacher}|{item.Block.Room}|{item.Block.Start}|{item.Block.End}|{item.DayIndex}";
         var hash = 2166136261u;
         foreach (var ch in seed)
         {
@@ -139,16 +139,45 @@ public static class ScheduleExporter
         .Replace(";", "\\;")
         .Replace(",", "\\,")
         .Replace("\r\n", "\\n")
+        .Replace("\r", "\\n")
         .Replace("\n", "\\n");
+
+    /// <summary>RFC 5545 行折叠：按 UTF-8 字节上限 75 字节换行（不截断多字节字符）。</summary>
+    private static void AppendFoldedLine(StringBuilder sb, string line)
+    {
+        const int MaxOctets = 75;
+        var bytes = 0;
+        var first = true;
+
+        foreach (var rune in line.EnumerateRunes())
+        {
+            var width = rune.Utf8SequenceLength;
+            var limit = first ? MaxOctets : MaxOctets - 1;
+            if (bytes + width > limit && bytes > 0)
+            {
+                sb.Append("\r\n ");
+                bytes = 0;
+                first = false;
+            }
+
+            sb.Append(rune.ToString());
+            bytes += width;
+        }
+
+        sb.Append("\r\n");
+    }
 
     private static string CsvEscape(string text)
     {
         if (string.IsNullOrEmpty(text)) return "";
-        if (text.Contains(',') || text.Contains('"') || text.Contains('\n') || text.Contains('\r'))
+
+        // 防护 Excel/WPS 表格公式注入：以 = / + / - / @ / \t / \r 开头时前置单引号
+        var safe = text[0] is '=' or '+' or '-' or '@' or '\t' or '\r' ? "'" + text : text;
+        if (safe.Contains(',') || safe.Contains('"') || safe.Contains('\n') || safe.Contains('\r'))
         {
-            return "\"" + text.Replace("\"", "\"\"") + "\"";
+            return "\"" + safe.Replace("\"", "\"\"") + "\"";
         }
 
-        return text;
+        return safe;
     }
 }

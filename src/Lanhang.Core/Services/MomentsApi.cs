@@ -26,7 +26,8 @@ public sealed class MomentsApi
 
     private readonly LanhangHttp _http;
     private readonly Session _session;
-    private string? _authorization;
+    private readonly SemaphoreSlim _authLock = new(1, 1);
+    private volatile string? _authorization;
 
     public MomentsApi(LanhangHttp http, Session session)
     {
@@ -36,16 +37,60 @@ public sealed class MomentsApi
 
     private string MomentsBase => LanhangHttp.BaseUrl + "/moments/api";
 
+    /// <summary>退出登录时清理内存中的工作圈鉴权 token，防止切换账号后沿用旧会话。</summary>
+    public void ClearAuthorization() => _authorization = null;
+
     // ------------------------------------------------------------------ auth
 
     /// <summary>确保拿到工作圈鉴权 token；拿不到就重新换（`20003` = auth 过期）。</summary>
     public async Task<string> EnsureAuthorizedAsync(CancellationToken ct = default)
     {
-        if (!string.IsNullOrEmpty(_authorization))
+        var cached = _authorization;
+        if (!string.IsNullOrEmpty(cached))
         {
-            return _authorization;
+            return cached;
         }
 
+        await _authLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            cached = _authorization;
+            if (!string.IsNullOrEmpty(cached))
+            {
+                return cached;
+            }
+
+            return await RefreshAuthorizationCoreAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _authLock.Release();
+        }
+    }
+
+    private async Task<string> RefreshAuthorizationAsync(string? failedToken, CancellationToken ct)
+    {
+        await _authLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            // 如果并发请求已经刷出新 token，直接复用，避免重复打 /user/auth
+            if (!string.IsNullOrEmpty(_authorization) &&
+                !string.Equals(_authorization, failedToken, StringComparison.Ordinal))
+            {
+                return _authorization;
+            }
+
+            _authorization = null;
+            return await RefreshAuthorizationCoreAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _authLock.Release();
+        }
+    }
+
+    private async Task<string> RefreshAuthorizationCoreAsync(CancellationToken ct)
+    {
         var cookie = _http.Cookies.FirstSessionCookieValue(LanhangHttp.BaseUrl) ?? "";
         var payload = new JsonObject
         {
@@ -77,13 +122,40 @@ public sealed class MomentsApi
             throw new ApiException(-1, "工作圈鉴权未返回 authorization");
         }
 
-        _authorization = authEl.ValueKind == JsonValueKind.String ? authEl.GetString() : null;
-        if (string.IsNullOrEmpty(_authorization))
+        var token = authEl.ValueKind == JsonValueKind.String ? authEl.GetString() : null;
+        if (string.IsNullOrEmpty(token))
         {
             throw new ApiException(-1, "工作圈鉴权为空");
         }
 
-        return _authorization;
+        _authorization = token;
+        return token;
+    }
+
+    /// <summary>统一带鉴权请求并在 `20003`（token 过期）时刷新重发一次。</summary>
+    private async Task<MomentsEnvelope> SendAuthorizedAsync(
+        Func<IReadOnlyDictionary<string, string>, Task<HttpResult>> send,
+        string fallbackError,
+        CancellationToken ct)
+    {
+        var token = await EnsureAuthorizedAsync(ct).ConfigureAwait(false);
+        var response = await send(AuthHeaders(token)).ConfigureAwait(false);
+        var envelope = ParseEnvelope(response.Body);
+
+        if (envelope.Code == AuthExpiredCode)
+        {
+            token = await RefreshAuthorizationAsync(token, ct).ConfigureAwait(false);
+            response = await send(AuthHeaders(token)).ConfigureAwait(false);
+            envelope = ParseEnvelope(response.Body);
+        }
+
+        if (envelope.Code != SuccessCode)
+        {
+            throw new ApiException(envelope.Code ?? -1,
+                envelope.Msg ?? fallbackError, Truncate(response.Body));
+        }
+
+        return envelope;
     }
 
     // ------------------------------------------------------------------ timeline
@@ -91,7 +163,7 @@ public sealed class MomentsApi
     /// <summary>拉时间线。传 `fromFeedId`（上一页最后一条的 feed_id）翻页；不传为刷新。</summary>
     public Task<List<string>> GetTimeLineAsync(string? fromFeedId, int size = 10,
         CancellationToken ct = default)
-        => FetchTimeLineAsync(fromFeedId, size, allowAuthRetry: true, ct);
+        => FetchTimeLineAsync(fromFeedId, size, ct);
 
     /// <summary>
     /// 时间线实际实现。
@@ -103,11 +175,9 @@ public sealed class MomentsApi
     /// 2. 成功的 `result` 是**对象** `{"feed_ids":[...]}`，不是数组 ——
     ///    按数组解析会报「返回不是 feed_ids 数组」，即使鉴权完全正常。
     /// </summary>
-    private async Task<List<string>> FetchTimeLineAsync(string? fromFeedId, int size, bool allowAuthRetry,
+    private async Task<List<string>> FetchTimeLineAsync(string? fromFeedId, int size,
         CancellationToken ct, string? userId = null)
     {
-        var auth = await EnsureAuthorizedAsync(ct).ConfigureAwait(false);
-
         // 全局时间线是 /timeline；某个人的是 /timeline/{userId}（同一套响应结构）
         var url = MomentsBase + "/timeline";
         if (!string.IsNullOrWhiteSpace(userId))
@@ -121,22 +191,10 @@ public sealed class MomentsApi
             url += "&from_feed_id=" + Uri.EscapeDataString(fromFeedId);
         }
 
-        var response = await _http.GetAsync(url, true, AuthHeaders(), ct).ConfigureAwait(false);
-        var envelope = ParseEnvelope(response.Body);
-
-        if (envelope.Code == AuthExpiredCode && allowAuthRetry)
-        {
-            // token 过期：清掉重取一次，别把「过期」当「没数据」报给用户
-            _authorization = null;
-            return await FetchTimeLineAsync(fromFeedId, size, allowAuthRetry: false, ct, userId)
-                .ConfigureAwait(false);
-        }
-
-        if (envelope.Code != SuccessCode)
-        {
-            throw new ApiException(envelope.Code ?? -1,
-                envelope.Msg ?? "工作圈时间线请求失败", Truncate(response.Body));
-        }
+        var envelope = await SendAuthorizedAsync(
+            headers => _http.GetAsync(url, true, headers, ct),
+            "工作圈时间线请求失败",
+            ct).ConfigureAwait(false);
 
         if (envelope.Result is null)
         {
@@ -171,10 +229,9 @@ public sealed class MomentsApi
         }
         else
         {
-            throw new ApiException(-1, "工作圈时间线返回结构不认识", Truncate(response.Body));
+            throw new ApiException(-1, "工作圈时间线返回结构不认识");
         }
 
-        _ = auth; // 仅为强调「必须先鉴权」，值本身由 AuthHeaders() 取
         return ids;
     }
 
@@ -186,23 +243,18 @@ public sealed class MomentsApi
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(userId)) return Task.FromResult(new List<string>());
-        return FetchTimeLineAsync(fromFeedId, size, allowAuthRetry: true, ct, userId);
+        return FetchTimeLineAsync(fromFeedId, size, ct, userId);
     }
 
     /// <summary>单条动态（详情页 / 评论回刷）</summary>
     public async Task<MomentFeed?> GetFeedAsync(string feedId, CancellationToken ct = default)
     {
-        await EnsureAuthorizedAsync(ct).ConfigureAwait(false);
-
         var url = MomentsBase + "/feed/" + Uri.EscapeDataString(feedId) +
                   "?with_comments=true&comment_size=10000&with_likes=true&like_size=10000";
-        var response = await _http.GetAsync(url, true, AuthHeaders(), ct).ConfigureAwait(false);
-        var envelope = ParseEnvelope(response.Body);
-        if (envelope.Code != SuccessCode)
-        {
-            throw new ApiException(envelope.Code ?? -1,
-                envelope.Msg ?? "工作圈动态加载失败", Truncate(response.Body));
-        }
+        var envelope = await SendAuthorizedAsync(
+            headers => _http.GetAsync(url, true, headers, ct),
+            "工作圈动态加载失败",
+            ct).ConfigureAwait(false);
 
         if (envelope.Result is null || envelope.Result.Value.ValueKind != JsonValueKind.Object)
         {
@@ -215,9 +267,6 @@ public sealed class MomentsApi
     /// <summary>批量取动态正文。一次最多 ~50 条（服务端限制）。</summary>
     public async Task<List<MomentFeed>> GetFeedsAsync(IEnumerable<string> ids, CancellationToken ct = default)
     {
-        // 与时间线同理：没有 authorization 头时服务端一律 20008，先确保拿到
-        await EnsureAuthorizedAsync(ct).ConfigureAwait(false);
-
         var payload = new JsonObject();
         var array = new JsonArray();
         foreach (var id in ids)
@@ -225,20 +274,13 @@ public sealed class MomentsApi
             array.Add(JsonValue.Create(id));
         }
         payload["ids"] = array;
+        var json = payload.ToJsonString();
 
-        var response = await _http.PostJsonAsync(
-            MomentsBase + "/feed/batch?with_comments=true&comment_size=1000&with_likes=true&like_size=1000",
-            payload.ToJsonString(),
-            withCookie: true,
-            headers: AuthHeaders(),
-            ct: ct)
-            .ConfigureAwait(false);
-
-        var envelope = ParseEnvelope(response.Body);
-        if (envelope.Code != SuccessCode)
-        {
-            throw new ApiException(envelope.Code ?? -1, envelope.Msg ?? "工作圈动态加载失败", Truncate(response.Body));
-        }
+        var url = MomentsBase + "/feed/batch?with_comments=true&comment_size=1000&with_likes=true&like_size=1000";
+        var envelope = await SendAuthorizedAsync(
+            headers => _http.PostJsonAsync(url, json, withCookie: true, headers: headers, ct: ct),
+            "工作圈动态加载失败",
+            ct).ConfigureAwait(false);
 
         if (envelope.Result is null || envelope.Result.Value.ValueKind != JsonValueKind.Array)
         {
@@ -297,14 +339,11 @@ public sealed class MomentsApi
             ["org_ids"] = orgIds,
         };
 
-        var response = await _http.PostJsonAsync(MomentsBase + "/feed", payload.ToJsonString(),
-            true, AuthHeaders(), ct).ConfigureAwait(false);
-
-        var envelope = ParseEnvelope(response.Body);
-        if (envelope.Code != SuccessCode)
-        {
-            throw new ApiException(envelope.Code ?? -1, envelope.Msg ?? "发布失败", Truncate(response.Body));
-        }
+        var json = payload.ToJsonString();
+        var envelope = await SendAuthorizedAsync(
+            headers => _http.PostJsonAsync(MomentsBase + "/feed", json, true, headers, ct),
+            "发布失败",
+            ct).ConfigureAwait(false);
 
         if (envelope.Result is null || envelope.Result.Value.ValueKind != JsonValueKind.Object)
         {
@@ -335,15 +374,10 @@ public sealed class MomentsApi
 
     private async Task<List<InteractionMessage>> FetchMessagesAsync(string path, CancellationToken ct)
     {
-        await EnsureAuthorizedAsync(ct).ConfigureAwait(false);
-
-        var response = await _http.GetAsync(MomentsBase + path, true, AuthHeaders(), ct).ConfigureAwait(false);
-        var envelope = ParseEnvelope(response.Body);
-
-        if (envelope.Code != SuccessCode)
-        {
-            throw new ApiException(envelope.Code ?? -1, envelope.Msg ?? "互动消息加载失败", Truncate(response.Body));
-        }
+        var envelope = await SendAuthorizedAsync(
+            headers => _http.GetAsync(MomentsBase + path, true, headers, ct),
+            "互动消息加载失败",
+            ct).ConfigureAwait(false);
 
         if (envelope.Result is null) return [];
 
@@ -371,7 +405,7 @@ public sealed class MomentsApi
         => SendJsonAsync("/like", new JsonObject { ["feed_id"] = feedId }, ct);
 
     public Task CancelLikeAsync(string feedId, CancellationToken ct = default)
-        => SendDeleteAsync("/like/" + feedId, ct);
+        => SendDeleteAsync("/like/" + Uri.EscapeDataString(feedId), ct);
 
     public Task AddCommentAsync(string feedId, string content, string? replyTo, CancellationToken ct = default)
     {
@@ -386,7 +420,7 @@ public sealed class MomentsApi
     }
 
     public Task DeleteFeedAsync(string feedId, CancellationToken ct = default)
-        => SendDeleteAsync("/feed/" + feedId, ct);
+        => SendDeleteAsync("/feed/" + Uri.EscapeDataString(feedId), ct);
 
     private Task SendJsonAsync(string path, JsonObject payload, CancellationToken ct)
         => SendCoreAsync(HttpMethod.Post, MomentsBase + path, payload.ToJsonString(), ct);
@@ -394,27 +428,16 @@ public sealed class MomentsApi
     private Task SendDeleteAsync(string path, CancellationToken ct)
         => SendCoreAsync(HttpMethod.Delete, MomentsBase + path, string.Empty, ct);
 
-    private async Task SendCoreAsync(HttpMethod method, string url, string json, CancellationToken ct)
-    {
-        HttpResult response = method == HttpMethod.Post
-            ? await _http.PostJsonAsync(url, json, true, AuthHeaders(), ct: ct).ConfigureAwait(false)
-            : await _http.DeleteAsync(url, true, AuthHeaders(), ct).ConfigureAwait(false);
-        var envelope = ParseEnvelope(response.Body);
-        if (envelope.Code != SuccessCode)
-        {
-            throw new ApiException(envelope.Code ?? -1, envelope.Msg ?? "工作圈操作失败", Truncate(response.Body));
-        }
-    }
+    private Task SendCoreAsync(HttpMethod method, string url, string json, CancellationToken ct) =>
+        SendAuthorizedAsync(
+            headers => method == HttpMethod.Post
+                ? _http.PostJsonAsync(url, json, true, headers, ct: ct)
+                : _http.DeleteAsync(url, true, headers, ct),
+            "工作圈操作失败",
+            ct);
 
-    private System.Collections.Generic.IReadOnlyDictionary<string, string> AuthHeaders()
-    {
-        var headers = new Dictionary<string, string>();
-        if (!string.IsNullOrEmpty(_authorization))
-        {
-            headers["Authorization"] = _authorization;
-        }
-        return headers;
-    }
+    private static IReadOnlyDictionary<string, string> AuthHeaders(string token)
+        => new Dictionary<string, string> { ["Authorization"] = token };
 
     private static MomentsEnvelope ParseEnvelope(string body)
     {

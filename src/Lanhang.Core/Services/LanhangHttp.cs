@@ -112,14 +112,14 @@ public sealed class LanhangHttp
             {
                 foreach (var (key, value) in headers)
                 {
-                    if (key.Equals("User-Agent", StringComparison.OrdinalIgnoreCase))
+                    if (key.Equals("User-Agent", StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(value, UserAgent, StringComparison.Ordinal))
                     {
-                        request.Headers.TryAddWithoutValidation(key, value);
+                        // DefaultRequestHeaders 已携带相同默认 UA，跳过避免双份 User-Agent
+                        continue;
                     }
-                    else
-                    {
-                        request.Headers.TryAddWithoutValidation(key, value);
-                    }
+
+                    request.Headers.TryAddWithoutValidation(key, value);
                 }
             }
 
@@ -155,9 +155,18 @@ public sealed class LanhangHttp
                 }
 
                 Log?.Invoke($"REDIRECT {status} {uri} -> {next}");
+                if (!SameTrustScope(uri, next) && headers is not null)
+                {
+                    headers = StripSensitiveHeaders(headers);
+                }
+
                 uri = next;
-                method = HttpMethod.Get;
-                body = null;
+                if (status is not (307 or 308))
+                {
+                    method = HttpMethod.Get;
+                    body = null;
+                }
+
                 continue;
             }
 
@@ -169,5 +178,40 @@ public sealed class LanhangHttp
         }
 
         throw new ApiException(-1, "重定向次数过多（握手失败）");
+    }
+
+    private static bool SameTrustScope(Uri a, Uri b)
+    {
+        if (string.Equals(a.Scheme, b.Scheme, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(a.Host, b.Host, StringComparison.OrdinalIgnoreCase) &&
+            a.Port == b.Port)
+        {
+            return true;
+        }
+
+        // 握手会从 go.nchu.edu.cn 跳到 miniapp.app.nchu.edu.cn，校内子域间需要保留 Token/DeviceID
+        return IsSchoolHost(a.Host) && IsSchoolHost(b.Host);
+    }
+
+    private static bool IsSchoolHost(string host) =>
+        host.Equals("nchu.edu.cn", StringComparison.OrdinalIgnoreCase) ||
+        host.EndsWith(".nchu.edu.cn", StringComparison.OrdinalIgnoreCase);
+
+    private static IReadOnlyDictionary<string, string> StripSensitiveHeaders(
+        IReadOnlyDictionary<string, string> headers)
+    {
+        Dictionary<string, string>? filtered = null;
+        foreach (var (key, value) in headers)
+        {
+            if (key.Equals("Authorization", StringComparison.OrdinalIgnoreCase) ||
+                key.Equals("Token", StringComparison.OrdinalIgnoreCase) ||
+                key.Equals("DeviceID", StringComparison.OrdinalIgnoreCase))
+            {
+                filtered ??= new Dictionary<string, string>(headers, StringComparer.OrdinalIgnoreCase);
+                filtered.Remove(key);
+            }
+        }
+
+        return filtered ?? headers;
     }
 }

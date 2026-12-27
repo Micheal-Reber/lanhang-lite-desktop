@@ -202,6 +202,10 @@ public sealed class Session
             Keys.AvatarFetchedAt,
             Keys.ScheduleUrl,
             Keys.GradesUrl,
+            Keys.GradesTerm,
+            Keys.AnchorAt,
+            Keys.AnchorWeek,
+            "companyId",
         });
     }
 }

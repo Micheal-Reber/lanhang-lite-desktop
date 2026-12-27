@@ -11,6 +11,8 @@ namespace Lanhang.Core.Services;
 /// </summary>
 public sealed class AppStore
 {
+    private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
+
     private readonly object _lock = new();
     private readonly string _path;
     private JsonObject _root;
@@ -47,23 +49,13 @@ public sealed class AppStore
 
     private void Flush()
     {
-        var tempPath = _path + ".tmp";
         try
         {
-            File.WriteAllText(tempPath, _root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(tempPath, _path, overwrite: true);
+            AtomicFile.WriteAllText(_path, _root.ToJsonString(WriteOptions));
         }
         catch
         {
             // 磁盘满/权限问题：静默失败，和 SharedPreferences.apply() 的语义一致
-            try
-            {
-                if (File.Exists(tempPath)) File.Delete(tempPath);
-            }
-            catch
-            {
-                // 清理临时文件失败不覆盖原始写入错误。
-            }
         }
     }
 
