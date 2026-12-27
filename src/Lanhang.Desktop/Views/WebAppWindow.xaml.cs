@@ -72,6 +72,8 @@ public sealed partial class WebAppWindow : Window
     private string? _token;
     private string? _currentUrl;
     private bool _coreConfigured;
+    private bool _coreReady;
+    private bool _browserReady;
     private bool _closed;
 
     public WebAppWindow(Session session, CookieJar cookies, WorkbenchPreflight preflight)
@@ -137,6 +139,14 @@ public sealed partial class WebAppWindow : Window
             {
                 if (_closed) return;
 
+                // 重复点入口 / 连续调用：已经打开过就只提回前台，不重新初始化也不重置页面
+                if (_browserReady)
+                {
+                    ErrorBar.IsOpen = false;
+                    LoadingOverlay.Visibility = Visibility.Collapsed;
+                    return;
+                }
+
                 if (!HasWebView2Runtime())
                 {
                     LoadingOverlay.Visibility = Visibility.Collapsed;
@@ -144,10 +154,15 @@ public sealed partial class WebAppWindow : Window
                     return;
                 }
 
-                var profile = workbench ? "workbench" : "gqhw";
-                var environment = await GetSharedEnvironmentAsync(profile);
-                await Browser.EnsureCoreWebView2Async(environment);
-                await ConfigureCoreAsync(workbench);
+                var core = Browser.CoreWebView2;
+                if (!_coreReady || core is null)
+                {
+                    core = await EnsureCoreInitializedAsync(workbench);
+                    if (_closed || core is null) return;
+
+                    await ConfigureCoreAsync(core, workbench);
+                    _coreReady = true;
+                }
 
                 string target;
                 if (workbench)
@@ -168,7 +183,8 @@ public sealed partial class WebAppWindow : Window
                 _currentUrl = target;
                 // 不用 Browser.Source：它是隐式初始化入口，会在控件未就绪时另建默认环境；
                 // 显式 Ensure 之后统一走 CoreWebView2.Navigate
-                Browser.CoreWebView2.Navigate(target);
+                core.Navigate(target);
+                _browserReady = true;
             }
             finally
             {
@@ -177,10 +193,114 @@ public sealed partial class WebAppWindow : Window
         }
         catch (Exception ex)
         {
+            CrashLog.Write("WebAppWindow.Open", ex);
             if (_closed) return;
             LoadingOverlay.Visibility = Visibility.Collapsed;
-            ShowError($"内嵌浏览器初始化失败：{ex.Message}。请检查系统是否安装了 WebView2 运行时（Win11 自带）。");
+            var detail = ex is COMException { HResult: unchecked((int)0x80080005) }
+                ? "浏览器内核进程启动失败（0x80080005）"
+                : ex.Message;
+            ShowError($"内嵌浏览器打开失败：{detail}。请关闭本窗口后重新点击入口，或点击右上角按钮在系统浏览器中打开。");
         }
+    }
+
+    /// <summary>
+    /// 初始化 WebView2 核心对象，带退避重试。
+    ///
+    /// 两个实测坑：
+    /// 1. 窗口刚创建、WebView2 控件尚未 Loaded 时直接 Ensure，返回后 CoreWebView2 仍可能为 null（空引用来源）；
+    /// 2. 浏览器进程正在启动或刚退出时，Ensure 可能快速抛出 0x80080005（CO_E_SERVER_EXEC_FAILURE）瞬态冲突，
+    ///    短暂等待后重试即可恢复（WebView2 官方文档明确支持失败后重新调用 EnsureCoreWebView2Async）。
+    /// </summary>
+    private async Task<Microsoft.Web.WebView2.Core.CoreWebView2?> EnsureCoreInitializedAsync(bool workbench)
+    {
+        Exception? lastError = null;
+        Exception? initEventError = null;
+
+        // WinUI 3 的 WebView2 初始化失败时，EnsureCoreWebView2Async 的 Task 可能正常完成且不抛异常，
+        // 真实错误只通过 CoreWebView2Initialized 事件的 args.Exception 回调（实测 CO_E_SERVER_EXEC_FAILURE 0x80080005 即如此）。
+        void OnInitialized(object sender, Microsoft.UI.Xaml.Controls.CoreWebView2InitializedEventArgs args)
+        {
+            if (args.Exception is not null) initEventError = args.Exception;
+        }
+        Browser.CoreWebView2Initialized += OnInitialized;
+
+        try
+        {
+            for (var attempt = 1; attempt <= 3; attempt++)
+            {
+                if (_closed) return null;
+
+                try
+                {
+                    await WaitForBrowserLoadedAsync();
+                    if (_closed) return null;
+
+                    var profile = workbench ? "workbench" : "gqhw";
+                    var environment = await GetSharedEnvironmentAsync(profile);
+                    await Browser.EnsureCoreWebView2Async(environment);
+
+                    var core = Browser.CoreWebView2;
+                    if (core is not null)
+                    {
+                        core.ProcessFailed += OnCoreProcessFailed;
+                        return core;
+                    }
+
+                    lastError = initEventError ?? lastError ?? new InvalidOperationException("WebView2 浏览器内核初始化未完成");
+                    initEventError = null;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    lastError = ex;
+                }
+
+                if (attempt < 3)
+                {
+                    await Task.Delay(attempt * 800);
+                }
+            }
+        }
+        finally
+        {
+            Browser.CoreWebView2Initialized -= OnInitialized;
+        }
+
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(
+            lastError ?? new InvalidOperationException("WebView2 浏览器内核初始化未完成")).Throw();
+        return null;
+    }
+
+    private void OnCoreProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs args)
+    {
+        if (_closed) return;
+        _dispatcherQueue.TryEnqueue(() =>
+        {
+            if (_closed) return;
+            _browserReady = false;
+            ShowError("网页内核进程异常退出。请点击右上角按钮在系统浏览器中打开，或关闭本窗口后重新进入。");
+        });
+    }
+
+    /// <summary>等待 WebView2 控件进入可视树；超时（窗口已关）由调用方检查 _closed 退出。</summary>
+    private async Task WaitForBrowserLoadedAsync()
+    {
+        if (Browser.IsLoaded) return;
+
+        var loaded = new TaskCompletionSource<bool>();
+        void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            Browser.Loaded -= OnLoaded;
+            loaded.TrySetResult(true);
+        }
+
+        Browser.Loaded += OnLoaded;
+        if (Browser.IsLoaded)
+        {
+            Browser.Loaded -= OnLoaded;
+            loaded.TrySetResult(true);
+        }
+
+        await Task.WhenAny(loaded.Task, Task.Delay(5000));
     }
 
     /// <summary>
@@ -249,12 +369,11 @@ public sealed partial class WebAppWindow : Window
         }
     }
 
-    private async Task ConfigureCoreAsync(bool workbench)
+    private async Task ConfigureCoreAsync(CoreWebView2 core, bool workbench)
     {
         if (_coreConfigured) return;
         _coreConfigured = true;
 
-        var core = Browser.CoreWebView2;
         core.Settings.AreDevToolsEnabled = false;
         core.Settings.IsStatusBarEnabled = false;
 
@@ -281,9 +400,21 @@ public sealed partial class WebAppWindow : Window
             };
         }
 
-        core.HistoryChanged += (_, _) => BackButton.IsEnabled = core.CanGoBack;
+        core.HistoryChanged += (_, _) =>
+        {
+            if (_closed) return;
+            try
+            {
+                BackButton.IsEnabled = core.CanGoBack;
+            }
+            catch
+            {
+                // 关闭过程中 CoreWebView2 可能已释放，工具栏状态不重要
+            }
+        };
         core.NavigationStarting += (_, args) =>
         {
+            if (_closed) return;
             if (workbench && !WorkbenchPreflight.IsAllowedSchoolUri(args.Uri))
             {
                 args.Cancel = true;
@@ -297,8 +428,15 @@ public sealed partial class WebAppWindow : Window
         };
         core.NavigationCompleted += (_, args) =>
         {
+            if (_closed) return;
             LoadingOverlay.Visibility = Visibility.Collapsed;
-            BackButton.IsEnabled = core.CanGoBack;
+            try
+            {
+                BackButton.IsEnabled = core.CanGoBack;
+            }
+            catch
+            {
+            }
 
             if (!args.IsSuccess)
             {
@@ -312,22 +450,51 @@ public sealed partial class WebAppWindow : Window
 
     private void OnBackClick(object sender, RoutedEventArgs e)
     {
-        if (Browser.CoreWebView2?.CanGoBack == true)
+        try
         {
-            Browser.CoreWebView2.GoBack();
+            var core = Browser.CoreWebView2;
+            if (core?.CanGoBack == true) core.GoBack();
+        }
+        catch (Exception ex)
+        {
+            ShowError($"后退失败：{ex.Message}。可以关闭本窗口后重新打开。");
         }
     }
 
-    private void OnRefreshClick(object sender, RoutedEventArgs e) =>
-        Browser.CoreWebView2?.Reload();
+    private void OnRefreshClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var core = Browser.CoreWebView2;
+            if (core is null)
+            {
+                // 初始化失败 / 尚未就绪时核心对象为空，直接 Reload 会抛异常打断界面
+                ShowError("页面还没有就绪。请关闭本窗口后重新打开办事大厅。");
+                return;
+            }
+
+            core.Reload();
+        }
+        catch (Exception ex)
+        {
+            ShowError($"刷新失败：{ex.Message}。可以关闭本窗口后重新打开。");
+        }
+    }
 
     private async void OnOpenExternalClick(object sender, RoutedEventArgs e)
     {
-        var url = Browser.CoreWebView2?.Source;
-        if (string.IsNullOrWhiteSpace(url)) url = _currentUrl;
-        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
+        try
         {
-            await Windows.System.Launcher.LaunchUriAsync(uri);
+            var url = Browser.CoreWebView2?.Source;
+            if (string.IsNullOrWhiteSpace(url)) url = _currentUrl;
+            if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
+            {
+                await Windows.System.Launcher.LaunchUriAsync(uri);
+            }
+        }
+        catch (Exception ex)
+        {
+            ShowError($"无法在系统浏览器中打开：{ex.Message}。");
         }
     }
 
@@ -338,10 +505,13 @@ public sealed partial class WebAppWindow : Window
         if (string.IsNullOrEmpty(session)) return;
 
         var core = Browser.CoreWebView2;
-        var cookie = core.CookieManager.CreateCookie(
+        var manager = core?.CookieManager;
+        if (manager is null) return;
+
+        var cookie = manager.CreateCookie(
             "RCESESSIONID", session, "nginx-1.app.nchu.edu.cn", "/");
         cookie.IsHttpOnly = true;
-        core.CookieManager.AddOrUpdateCookie(cookie);
+        manager.AddOrUpdateCookie(cookie);
     }
 
     /// <summary>

@@ -17,6 +17,14 @@ RID=win-x64
 # 每次发布到一个新的时间戳目录：不删旧目录（避免误删，也方便回滚上一个版本）
 OUT="$BASE/$(date +%Y%m%d-%H%M%S)"
 
+# 下面补齐 xbf 时会在子 shell 里 cd 到 bin 目录；OUT 若是相对路径会相对错位置，
+# 因此先按仓库根目录钉成绝对路径（支持传入绝对 BASE）。
+ROOT="$(pwd -W 2>/dev/null || pwd)"
+case "$OUT" in
+  [A-Za-z]:*|/*) OUT_ABS="$OUT" ;;
+  *) OUT_ABS="$ROOT/$OUT" ;;
+esac
+
 echo "== 发布 $CONFIG / $RID -> $OUT =="
 
 "$DOTNET" publish src/Lanhang.Desktop/Lanhang.Desktop.csproj \
@@ -29,17 +37,19 @@ echo "== 发布 $CONFIG / $RID -> $OUT =="
   -p:DebugSymbols=false \
   -o "$OUT"
 
-# 🔴 dotnet publish 不会带上 XAML 编译产物（*.xbf）与 resources.pri。
-# 缺了它们，MainWindow.InitializeComponent() 会抛 XamlParseException，
-# 表现是「弹窗启动失败」或「进程在跑但没有窗口」。
-# 以 Release 的 build 输出为准，仅补齐 *.xbf 与 resources.pri，避免混入历史构建残留文件。
+# 🔴 dotnet publish 不会带上 XAML 编译产物（*.xbf）与应用 PRI（Lanhang.Desktop.pri）。
+# 缺了 xbf / 应用 pri，MainWindow.InitializeComponent() 会抛 XamlParseException，
+# 表现是「弹窗启动失败」或「进程在跑但没有窗口」；缺 pri 还会报
+# 「Cannot locate resource from 'ms-appx:///Microsoft.UI.Xaml/Themes/themeresources.xaml'」。
+# 以 Release 的 build 输出为准，仅补齐 *.xbf 与 *.pri（资源索引），避免混入历史构建残留文件。
+# 注意：OUT 在上面的子 shell 里不可用相对路径，复制目标用 OUT_ABS。
 BIN="src/Lanhang.Desktop/bin/$CONFIG/net8.0-windows10.0.26100/$RID"
 if [ -d "$BIN" ]; then
   (
     cd "$BIN"
-    find . -type f \( -name "*.xbf" -o -name "resources.pri" \) -print0 | while IFS= read -r -d '' file; do
-      mkdir -p "$OUT/$(dirname "$file")"
-      cp -n "$file" "$OUT/$file"
+    find . -type f \( -name "*.xbf" -o -name "*.pri" \) -print0 | while IFS= read -r -d '' file; do
+      mkdir -p "$OUT_ABS/$(dirname "$file")"
+      cp -n "$file" "$OUT_ABS/$file"
     done
   )
 fi
