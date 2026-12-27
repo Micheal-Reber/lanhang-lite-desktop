@@ -13,6 +13,9 @@ namespace Lanhang.Desktop.Services;
 /// </summary>
 public static class CrashLog
 {
+    private const long MaxBytes = 2L * 1024 * 1024;
+    private static readonly object WriteLock = new();
+
     public static string FilePath => Path.Combine(StoragePaths.DefaultRoot(), "crash.log");
 
     public static void Write(string context, Exception? exception)
@@ -20,10 +23,20 @@ public static class CrashLog
         try
         {
             var directory = StoragePaths.DefaultRoot();
-            Directory.CreateDirectory(directory);
-
+            var path = FilePath;
             var text = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {context}\n{exception}\n\n";
-            File.AppendAllText(FilePath, text);
+
+            lock (WriteLock)
+            {
+                Directory.CreateDirectory(directory);
+                if (File.Exists(path) && new FileInfo(path).Length >= MaxBytes)
+                {
+                    var backup = path + ".1";
+                    File.Move(path, backup, overwrite: true);
+                }
+
+                File.AppendAllText(path, text);
+            }
         }
         catch
         {

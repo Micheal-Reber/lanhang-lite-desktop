@@ -53,6 +53,15 @@ public sealed partial class CampusNetPage : Page
         }
     }
 
+    private void OnPasswordKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            e.Handled = true;
+            OnConnectClick(sender, new RoutedEventArgs());
+        }
+    }
+
     private void OnErrorBarClosed(InfoBar sender, object args) =>
         ViewModel.ErrorMessage = null;
 }

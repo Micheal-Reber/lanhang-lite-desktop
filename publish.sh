@@ -32,10 +32,16 @@ echo "== 发布 $CONFIG / $RID -> $OUT =="
 # 🔴 dotnet publish 不会带上 XAML 编译产物（*.xbf）与 resources.pri。
 # 缺了它们，MainWindow.InitializeComponent() 会抛 XamlParseException，
 # 表现是「弹窗启动失败」或「进程在跑但没有窗口」。
-# 以 Release 的 build 输出为准，把发布目录里缺的文件补齐（-n 不覆盖已有文件）。
+# 以 Release 的 build 输出为准，仅补齐 *.xbf 与 resources.pri，避免混入历史构建残留文件。
 BIN="src/Lanhang.Desktop/bin/$CONFIG/net8.0-windows10.0.26100/$RID"
 if [ -d "$BIN" ]; then
-  cp -rn "$BIN"/. "$OUT"/ 2>/dev/null || true
+  (
+    cd "$BIN"
+    find . -type f \( -name "*.xbf" -o -name "resources.pri" \) -print0 | while IFS= read -r -d '' file; do
+      mkdir -p "$OUT/$(dirname "$file")"
+      cp -n "$file" "$OUT/$file"
+    done
+  )
 fi
 
 # 自检：没有 xbf 就说明补齐失败，直接报错而不是交出一个打不开的包

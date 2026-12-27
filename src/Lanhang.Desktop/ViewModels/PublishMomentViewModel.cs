@@ -38,6 +38,7 @@ public sealed partial class PublishImage : ObservableObject
 public sealed partial class PublishMomentViewModel : ObservableObject
 {
     private const int MaxImages = 9;
+    private static string TempDirectory => Path.Combine(Path.GetTempPath(), "lanhang-moments");
 
     private readonly MomentsApi _moments;
     private readonly MediaUploadService _media;
@@ -85,6 +86,11 @@ public sealed partial class PublishMomentViewModel : ObservableObject
 
     public void Reset()
     {
+        foreach (var image in Images)
+        {
+            TryDeleteTempFile(image.LocalPath);
+        }
+
         Text = "";
         ErrorMessage = null;
         ProgressText = "";
@@ -93,6 +99,38 @@ public sealed partial class PublishMomentViewModel : ObservableObject
         OnPropertyChanged(nameof(RemainingImageSlots));
         OnPropertyChanged(nameof(CounterText));
         OnPropertyChanged(nameof(CanPublish));
+    }
+
+    /// <summary>清理超过 24 小时未删除的遗留压缩临时文件。</summary>
+    public static void CleanupStaleTempFiles()
+    {
+        try
+        {
+            if (!Directory.Exists(TempDirectory)) return;
+            var cutoff = DateTime.UtcNow.AddHours(-24);
+            foreach (var file in Directory.GetFiles(TempDirectory, "moment_*.jpg"))
+            {
+                if (File.GetLastWriteTimeUtc(file) < cutoff)
+                {
+                    TryDeleteTempFile(file);
+                }
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    private static void TryDeleteTempFile(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        try
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch
+        {
+        }
     }
 
     /// <summary>加入已选文件（先压缩到本地临时目录，预览用的就是压缩后的图）</summary>
@@ -105,7 +143,8 @@ public sealed partial class PublishMomentViewModel : ObservableObject
 
         try
         {
-            var tempDir = Path.Combine(Path.GetTempPath(), "lanhang-moments");
+            CleanupStaleTempFiles();
+            var tempDir = TempDirectory;
             Directory.CreateDirectory(tempDir);
 
             var maxBytes = await _media.MaxBytesAsync();
@@ -170,7 +209,10 @@ public sealed partial class PublishMomentViewModel : ObservableObject
     [RelayCommand]
     private void RemoveImage(PublishImage image)
     {
-        Images.Remove(image);
+        if (Images.Remove(image))
+        {
+            TryDeleteTempFile(image.LocalPath);
+        }
         OnPropertyChanged(nameof(HasImages));
         OnPropertyChanged(nameof(RemainingImageSlots));
         OnPropertyChanged(nameof(CounterText));
@@ -192,13 +234,22 @@ public sealed partial class PublishMomentViewModel : ObservableObject
             for (var i = 0; i < Images.Count; i++)
             {
                 var image = Images[i];
-                ProgressText = $"正在上传第 {i + 1}/{Images.Count} 张图…";
+                string url;
+                if (image.Uploaded && !string.IsNullOrEmpty(image.Url))
+                {
+                    // 重试发布时跳过已上传成功的图片，避免重复占用流量和服务端空间
+                    url = image.Url;
+                }
+                else
+                {
+                    ProgressText = $"正在上传第 {i + 1}/{Images.Count} 张图…";
 
-                await using var stream = File.OpenRead(image.LocalPath);
-                var url = await _media.UploadAsync(stream, image.FileName);
+                    await using var stream = File.OpenRead(image.LocalPath);
+                    url = await _media.UploadAsync(stream, image.FileName);
 
-                image.Url = url;
-                image.Uploaded = true;
+                    image.Url = url;
+                    image.Uploaded = true;
+                }
 
                 published.Add(new PublishedMedia
                 {
@@ -211,6 +262,11 @@ public sealed partial class PublishMomentViewModel : ObservableObject
 
             ProgressText = "正在发布…";
             var feedId = await _moments.PublishFeedAsync(Text, published);
+
+            foreach (var image in Images)
+            {
+                TryDeleteTempFile(image.LocalPath);
+            }
 
             ProgressText = "";
             Published?.Invoke(this, feedId ?? "");

@@ -29,7 +29,8 @@ if [ -z "$DIST_DIR" ] || [ ! -f "$DIST_DIR/Lanhang.Desktop.exe" ]; then
   exit 1
 fi
 
-VERSION="${2:-1.0.0}"
+DEFAULT_VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props 2>/dev/null | head -n 1)"
+VERSION="${2:-${DEFAULT_VERSION:-1.2.0}}"
 
 # Inno 的 #define 相对 .iss 所在目录解析，这里统一传绝对路径
 DIST_ABS="$(cd "$DIST_DIR" && pwd -W 2>/dev/null || pwd)"

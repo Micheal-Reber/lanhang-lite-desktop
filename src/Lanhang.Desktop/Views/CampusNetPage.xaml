@@ -76,6 +76,7 @@
 
                     <PasswordBox x:Name="PasswordBox" Header="密码"
                                  PlaceholderText="登录校园网用的密码"
+                                 KeyDown="OnPasswordKeyDown"
                                  IsEnabled="{x:Bind ViewModel.IsInteractive, Mode=OneWay}" />
 
                     <CheckBox Content="记住密码（用 Windows DPAPI 加密，仅本机此用户可解密）"

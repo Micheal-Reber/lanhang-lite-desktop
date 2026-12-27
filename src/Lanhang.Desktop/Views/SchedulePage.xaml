@@ -6,6 +6,7 @@
 
     <Page.KeyboardAccelerators>
         <KeyboardAccelerator Key="F5" Invoked="OnRefreshShortcut" />
+        <KeyboardAccelerator Key="R" Modifiers="Control" Invoked="OnRefreshShortcut" />
         <KeyboardAccelerator Key="Left" Invoked="OnPreviousWeekShortcut" />
         <KeyboardAccelerator Key="Right" Invoked="OnNextWeekShortcut" />
     </Page.KeyboardAccelerators>

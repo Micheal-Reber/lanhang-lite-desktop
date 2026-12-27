@@ -37,8 +37,22 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string accountHint = "登录态只保存在本机";
 
     [ObservableProperty]
+    private string cacheSizeText = "计算中…";
+
+    [ObservableProperty]
+    private string versionText = ReadVersionText();
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasWarning))]
     private string? warningMessage;
+
+    private static string ReadVersionText()
+    {
+        var version = typeof(SettingsViewModel).Assembly.GetName().Version;
+        return version is null
+            ? "dev"
+            : $"{version.Major}.{version.Minor}.{version.Build}";
+    }
 
     public SettingsViewModel(Session session, ThemeService theme, AuthenticationService auth)
     {
@@ -77,7 +91,34 @@ public sealed partial class SettingsViewModel : ObservableObject
             ? "登录态只保存在本机"
             : $"用户 ID {_session.UserId} · 登录态只保存在本机";
 
+        RefreshCacheSize();
         _loading = false;
+    }
+
+    private void RefreshCacheSize()
+    {
+        var bytes = Lanhang.Desktop.Converters.StringToImageSourceConverter.GetCacheSizeBytes();
+        CacheSizeText = bytes switch
+        {
+            <= 0 => "当前 0 MB",
+            < 1024 * 1024 => $"当前 {bytes / 1024.0:0.0} KB",
+            _ => $"当前 {bytes / (1024.0 * 1024.0):0.0} MB",
+        };
+    }
+
+    [RelayCommand]
+    private void ClearImageCache()
+    {
+        if (!Lanhang.Desktop.Converters.StringToImageSourceConverter.ClearCache())
+        {
+            WarningMessage = "部分图片缓存正在使用中，未能全部清空，请稍后重试。";
+        }
+        else
+        {
+            WarningMessage = null;
+        }
+
+        RefreshCacheSize();
     }
 
     partial void OnThemeIndexChanged(int value)

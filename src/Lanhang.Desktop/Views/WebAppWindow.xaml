@@ -11,22 +11,51 @@
       变换支持来自 WindowsAppSDK 1.6+ 的 WebView2 XAML 变换能力。
     -->
     <Grid x:Name="RootGrid">
-        <WebView2 x:Name="Browser" Width="420" Height="860"
-                  HorizontalAlignment="Left" VerticalAlignment="Top">
-            <WebView2.RenderTransform>
-                <ScaleTransform x:Name="BrowserScale" ScaleX="1" ScaleY="1" />
-            </WebView2.RenderTransform>
-        </WebView2>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-        <Grid x:Name="LoadingOverlay">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
-                <ProgressRing Width="36" Height="36" HorizontalAlignment="Center" IsActive="True" />
-                <TextBlock x:Name="LoadingText" Text="正在打开…"
-                           Style="{StaticResource HintTextStyle}" HorizontalAlignment="Center" />
+        <Border Grid.Row="0"
+                Background="{ThemeResource LayerFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="8,4">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button x:Name="BackButton" Click="OnBackClick"
+                        ToolTipService.ToolTip="后退" AutomationProperties.Name="后退"
+                        IsEnabled="False">
+                    <FontIcon Glyph="&#xE72B;" FontSize="14" />
+                </Button>
+                <Button Click="OnRefreshClick"
+                        ToolTipService.ToolTip="刷新" AutomationProperties.Name="刷新">
+                    <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                </Button>
+                <Button Click="OnOpenExternalClick"
+                        ToolTipService.ToolTip="在系统浏览器中打开" AutomationProperties.Name="在系统浏览器中打开">
+                    <FontIcon Glyph="&#xE8A7;" FontSize="14" />
+                </Button>
             </StackPanel>
-        </Grid>
+        </Border>
 
-        <InfoBar x:Name="ErrorBar" Severity="Error" IsClosable="True"
-                 Title="网页" IsOpen="False" VerticalAlignment="Bottom" Margin="8" />
+        <Grid x:Name="BrowserHost" Grid.Row="1">
+            <WebView2 x:Name="Browser" Width="420" Height="860"
+                      HorizontalAlignment="Left" VerticalAlignment="Top">
+                <WebView2.RenderTransform>
+                    <ScaleTransform x:Name="BrowserScale" ScaleX="1" ScaleY="1" />
+                </WebView2.RenderTransform>
+            </WebView2>
+
+            <Grid x:Name="LoadingOverlay">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
+                    <ProgressRing Width="36" Height="36" HorizontalAlignment="Center" IsActive="True" />
+                    <TextBlock x:Name="LoadingText" Text="正在打开…"
+                               Style="{StaticResource HintTextStyle}" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+
+            <InfoBar x:Name="ErrorBar" Severity="Error" IsClosable="True"
+                     Title="网页" IsOpen="False" VerticalAlignment="Bottom" Margin="8" />
+        </Grid>
     </Grid>
 </Window>

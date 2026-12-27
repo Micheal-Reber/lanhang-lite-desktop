@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -62,17 +63,14 @@ public sealed partial class WebAppWindow : Window
     private readonly DispatcherQueue _dispatcherQueue;
 
     /// <summary>
-    /// 全进程唯一的 WebView2 环境。
-    ///
-    /// WebView2 控件的环境在首次初始化后不可更换：同一个控件再次用**另一个**环境实例
-    /// 调 EnsureCoreWebView2Async 会抛「already initialized with a different
-    /// CoreWebView2Environment」。所以环境只能建一次，之后所有窗口 / 重复打开都复用它。
+    /// 按站点隔离的 WebView2 环境（办事大厅与第三方赣青二课分开 UserDataFolder）。
     /// </summary>
-    private static CoreWebView2Environment? _sharedEnvironment;
-    private static Task<CoreWebView2Environment>? _sharedEnvironmentTask;
+    private static readonly ConcurrentDictionary<string, CoreWebView2Environment> SharedEnvironments = new();
+    private static readonly ConcurrentDictionary<string, Task<CoreWebView2Environment>> EnvironmentTasks = new();
 
     private readonly SemaphoreSlim _openLock = new(1, 1);
     private string? _token;
+    private string? _currentUrl;
     private bool _coreConfigured;
     private bool _closed;
 
@@ -84,7 +82,17 @@ public sealed partial class WebAppWindow : Window
         _cookies = cookies;
         _preflight = preflight;
 
-        Closed += (_, _) => _closed = true;
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            try
+            {
+                Browser.Close();
+            }
+            catch
+            {
+            }
+        };
 
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         _appWindow = AppWindow.GetFromWindowId(Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_hwnd));
@@ -100,7 +108,7 @@ public sealed partial class WebAppWindow : Window
         ApplyPhoneSize();
 
         // 拖动窗口改变大小：网页按「当前宽度 / 手机基准宽度」整体缩放，保持手机布局比例
-        RootGrid.SizeChanged += (_, e) => UpdateZoom(e.NewSize.Width);
+        BrowserHost.SizeChanged += (_, e) => UpdateZoom(e.NewSize.Width);
     }
 
     public Task OpenWorkbenchAsync() => OpenAsync("办事大厅", workbench: true);
@@ -129,9 +137,17 @@ public sealed partial class WebAppWindow : Window
             {
                 if (_closed) return;
 
-                var environment = await GetSharedEnvironmentAsync();
+                if (!HasWebView2Runtime())
+                {
+                    LoadingOverlay.Visibility = Visibility.Collapsed;
+                    ShowError("未检测到 WebView2 运行时，请点击工具栏右上角按钮在系统浏览器中打开。");
+                    return;
+                }
+
+                var profile = workbench ? "workbench" : "gqhw";
+                var environment = await GetSharedEnvironmentAsync(profile);
                 await Browser.EnsureCoreWebView2Async(environment);
-                ConfigureCore(workbench);
+                await ConfigureCoreAsync(workbench);
 
                 string target;
                 if (workbench)
@@ -149,6 +165,7 @@ public sealed partial class WebAppWindow : Window
 
                 if (_closed) return;
 
+                _currentUrl = target;
                 // 不用 Browser.Source：它是隐式初始化入口，会在控件未就绪时另建默认环境；
                 // 显式 Ensure 之后统一走 CoreWebView2.Navigate
                 Browser.CoreWebView2.Navigate(target);
@@ -185,38 +202,54 @@ public sealed partial class WebAppWindow : Window
         SetForegroundWindow(_hwnd);
     }
 
-    /// <summary>取全进程共享的 WebView2 环境（首次调用时创建，失败不缓存以便重试）</summary>
-    private static async Task<CoreWebView2Environment> GetSharedEnvironmentAsync()
+    private static bool HasWebView2Runtime()
     {
-        if (_sharedEnvironment is { } ready) return ready;
-        _sharedEnvironmentTask ??= CreateSharedEnvironmentAsync();
-        return await _sharedEnvironmentTask;
+        try
+        {
+            return !string.IsNullOrEmpty(CoreWebView2Environment.GetAvailableBrowserVersionString());
+        }
+        catch
+        {
+            return false;
+        }
     }
 
-    private static async Task<CoreWebView2Environment> CreateSharedEnvironmentAsync()
+    /// <summary>按站点名取共享 WebView2 环境（办事大厅与第三方站点隔离目录，失败不缓存以便重试）</summary>
+    private static Task<CoreWebView2Environment> GetSharedEnvironmentAsync(string profile)
+    {
+        if (SharedEnvironments.TryGetValue(profile, out var ready))
+        {
+            return Task.FromResult(ready);
+        }
+
+        return EnvironmentTasks.GetOrAdd(profile, CreateSharedEnvironmentAsync);
+    }
+
+    private static async Task<CoreWebView2Environment> CreateSharedEnvironmentAsync(string profile)
     {
         try
         {
             // WebView2 的运行时数据目录默认在 exe 旁边，装到 Program Files 后不可写会直接初始化失败；
-            // 统一放到 %LOCALAPPDATA%\LanhangLite\WebView2，安装到任意目录都可用
+            // 统一放到 %LOCALAPPDATA%\LanhangLite\WebView2\<profile>，安装到任意目录都可用且互不共享 Cookie
             var userData = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "LanhangLite",
-                "WebView2");
+                "WebView2",
+                profile);
             Directory.CreateDirectory(userData);
 
             var environment = await CoreWebView2Environment.CreateWithOptionsAsync(null, userData, null);
-            _sharedEnvironment = environment;
+            SharedEnvironments[profile] = environment;
             return environment;
         }
         catch
         {
-            _sharedEnvironmentTask = null;
+            EnvironmentTasks.TryRemove(profile, out _);
             throw;
         }
     }
 
-    private void ConfigureCore(bool workbench)
+    private async Task ConfigureCoreAsync(bool workbench)
     {
         if (_coreConfigured) return;
         _coreConfigured = true;
@@ -228,7 +261,7 @@ public sealed partial class WebAppWindow : Window
         if (workbench)
         {
             core.Settings.UserAgent = LanhangHttp.UserAgent;
-            _ = ApplyClientHintsAsync(core);
+            await ApplyClientHintsAsync(core);
 
             // 子请求注入：网关对 CSS/JS/接口请求同样校验 Token 头
             core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
@@ -248,6 +281,7 @@ public sealed partial class WebAppWindow : Window
             };
         }
 
+        core.HistoryChanged += (_, _) => BackButton.IsEnabled = core.CanGoBack;
         core.NavigationStarting += (_, args) =>
         {
             if (workbench && !WorkbenchPreflight.IsAllowedSchoolUri(args.Uri))
@@ -258,20 +292,43 @@ public sealed partial class WebAppWindow : Window
                 return;
             }
 
+            _currentUrl = args.Uri;
             LoadingOverlay.Visibility = Visibility.Visible;
         };
         core.NavigationCompleted += (_, args) =>
         {
             LoadingOverlay.Visibility = Visibility.Collapsed;
+            BackButton.IsEnabled = core.CanGoBack;
 
             if (!args.IsSuccess)
             {
-                ShowError($"页面加载失败（{args.WebErrorStatus}）。可以关闭本窗口后重试。");
+                ShowError($"页面加载失败（{args.WebErrorStatus}）。可以点刷新或关闭本窗口后重试。");
             }
         };
 
         // CoreWebView2 就绪后补一次缩放：窗口构造时的 SizeChanged 早于 controller 创建，会被忽略
-        UpdateZoom(RootGrid.ActualWidth);
+        UpdateZoom(BrowserHost.ActualWidth);
+    }
+
+    private void OnBackClick(object sender, RoutedEventArgs e)
+    {
+        if (Browser.CoreWebView2?.CanGoBack == true)
+        {
+            Browser.CoreWebView2.GoBack();
+        }
+    }
+
+    private void OnRefreshClick(object sender, RoutedEventArgs e) =>
+        Browser.CoreWebView2?.Reload();
+
+    private async void OnOpenExternalClick(object sender, RoutedEventArgs e)
+    {
+        var url = Browser.CoreWebView2?.Source;
+        if (string.IsNullOrWhiteSpace(url)) url = _currentUrl;
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
+        {
+            await Windows.System.Launcher.LaunchUriAsync(uri);
+        }
     }
 
     /// <summary>会话注入：CookieJar 里 RCESESSIONID 的 path 是 /api，复制一份 path=/ 才发得到 /workbench</summary>

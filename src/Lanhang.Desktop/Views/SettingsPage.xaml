@@ -107,6 +107,26 @@
             </StackPanel>
 
             <StackPanel Spacing="4">
+                <TextBlock Text="数据与缓存" Style="{StaticResource SectionHeaderStyle}" />
+
+                <Border Style="{StaticResource SettingsRowStyle}">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock Text="图片缓存" Style="{StaticResource RowTitleStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.CacheSizeText, Mode=OneWay}"
+                                       Style="{StaticResource RowDescriptionStyle}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="清空缓存" VerticalAlignment="Center"
+                                Command="{x:Bind ViewModel.ClearImageCacheCommand}" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+
+            <StackPanel Spacing="4">
                 <TextBlock Text="关于" Style="{StaticResource SectionHeaderStyle}" />
 
                 <Border Style="{StaticResource SettingsRowStyle}">
@@ -120,7 +140,7 @@
                             <TextBlock Text="非官方客户端，与南昌航空大学无隶属关系"
                                        Style="{StaticResource RowDescriptionStyle}" />
                         </StackPanel>
-                        <TextBlock Grid.Column="1" Text="1.2.0 · desktop preview"
+                        <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.VersionText, Mode=OneWay}"
                                    Style="{StaticResource RowDescriptionStyle}" VerticalAlignment="Center" />
                     </Grid>
                 </Border>

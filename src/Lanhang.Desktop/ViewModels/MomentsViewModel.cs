@@ -52,12 +52,22 @@ public sealed partial class MomentFeedItem : ObservableObject
 {
     public string FeedId { get; init; } = "";
     public MomentPerson Author { get; init; } = new();
-    public string Text { get; init; } = "";
-    public IReadOnlyList<string> MediaUrls { get; init; } = [];
-    public IReadOnlyList<MomentCommentView> Comments { get; init; } = [];
     public string TimeText { get; init; } = "";
     public long CreatedAtUnix { get; init; }
     public bool IsOwn { get; init; }
+
+    [ObservableProperty]
+    private string text = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMedia))]
+    [NotifyPropertyChangedFor(nameof(IsSingleImage))]
+    [NotifyPropertyChangedFor(nameof(HasManyImages))]
+    private IReadOnlyList<string> mediaUrls = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasComments))]
+    private IReadOnlyList<MomentCommentView> comments = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LikeCountText))]
@@ -116,7 +126,9 @@ public sealed partial class MomentsViewModel : ObservableObject
     private readonly CancellationTokenSource _pageLifetime = new();
 
     /// <summary>userId → 展示信息。一次请求补全整页，不要一个人一个请求。</summary>
+    private const int MaxPeopleCache = 512;
     private readonly Dictionary<string, MomentPerson> _people = new();
+    private readonly HashSet<string> _queriedPeople = new();
 
     /// <summary>服务端已返回过的 feed_id，用于去重（避免 O(N·M) 扫描过滤后的列表）</summary>
     private readonly HashSet<string> _seenFeedIds = new();
@@ -317,12 +329,13 @@ public sealed partial class MomentsViewModel : ObservableObject
             var createdAt = feed.Comments?.FirstOrDefault()?.CreateDt
                             ?? feed.Likes?.FirstOrDefault()?.CreateDt ?? 0;
 
+            var (text, mediaUrls) = FeedContentParser.Parse(feed.Content);
             items.Add(new MomentFeedItem
             {
                 FeedId = feed.FeedId ?? "",
                 Author = PersonOf(feed.UserId),
-                Text = FeedContentParser.Text(feed.Content),
-                MediaUrls = FeedContentParser.Media(feed.Content),
+                Text = text,
+                MediaUrls = mediaUrls,
                 Comments = comments,
                 LikeCount = likes.Count > 0 ? likes.Count : feed.LikeCount ?? 0,
                 LikeNames = string.Join("、", likes.Select(p => p.Name).Where(n => !string.IsNullOrEmpty(n))),
@@ -387,13 +400,22 @@ public sealed partial class MomentsViewModel : ObservableObject
 
         var missing = ids
             .Where(id => id != _session.UserId)
-            .Where(id => !_people.TryGetValue(id, out var p) || (p.Name == "同学" && !p.HasAvatar))
+            .Where(id => !_queriedPeople.Contains(id))
             .ToList();
 
         if (missing.Count == 0) return;
 
         try
         {
+            foreach (var id in missing) _queriedPeople.Add(id);
+
+            if (_people.Count > MaxPeopleCache)
+            {
+                _people.Clear();
+                _queriedPeople.Clear();
+                foreach (var id in missing) _queriedPeople.Add(id);
+            }
+
             foreach (var staff in await _rce.StaffsBatchAsync(missing, ct))
             {
                 if (string.IsNullOrEmpty(staff.Id)) continue;
@@ -408,6 +430,7 @@ public sealed partial class MomentsViewModel : ObservableObject
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
+            foreach (var id in missing) _queriedPeople.Remove(id);
             throw;
         }
         catch
@@ -499,12 +522,20 @@ public sealed partial class MomentsViewModel : ObservableObject
             var fresh = await _moments.GetFeedAsync(feedId, ct);
             if (fresh is null) return;
 
+            var existing = Feeds.FirstOrDefault(f => f.FeedId == feedId);
+            if (existing is null) return;
+
             var rebuilt = (await BuildItemsAsync([fresh], ct)).FirstOrDefault();
             if (rebuilt is null) return;
 
-            // ObservableCollection 没有 Replace，先删后插保持位置
-            Feeds.RemoveAt(index);
-            Feeds.Insert(index, rebuilt);
+            // 就地更新 ObservableObject 属性，避免 RemoveAt+Insert 销毁容器引起图片闪烁
+            existing.Text = rebuilt.Text;
+            existing.MediaUrls = rebuilt.MediaUrls;
+            existing.Comments = rebuilt.Comments;
+            existing.CommentCount = rebuilt.CommentCount;
+            existing.LikeCount = rebuilt.LikeCount;
+            existing.LikeNames = rebuilt.LikeNames;
+            existing.LikedByMe = rebuilt.LikedByMe;
         }
         catch (OperationCanceledException) when (_pageLifetime.IsCancellationRequested)
         {

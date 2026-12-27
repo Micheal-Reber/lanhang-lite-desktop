@@ -87,8 +87,27 @@ public sealed partial class SchedulePage : Page
         _lastWidth = width;
         _lastHeight = height;
         var renderStartedAt = System.Diagnostics.Stopwatch.GetTimestamp();
-        ScheduleGridRenderer.Render(GridHost, ViewModel.Days, width, height);
+        ScheduleGridRenderer.Render(GridHost, ViewModel.Days, width, height, OnCourseCardClick);
         PerformanceProbe.RecordElapsed("schedule.grid.render", renderStartedAt);
+    }
+
+    private async void OnCourseCardClick(Block block, int dayIndex)
+    {
+        try
+        {
+            var lines = new List<string>
+            {
+                $"时间：{DayCourses.DayName(dayIndex)} 第 {block.Start}-{block.End} 节（{PeriodClock.RangeText(block.Start, block.End)}）",
+            };
+            if (!string.IsNullOrWhiteSpace(block.Room)) lines.Add($"教室：{block.Room}");
+            if (!string.IsNullOrWhiteSpace(block.Teacher)) lines.Add($"教师：{block.Teacher}");
+
+            await ShowMessageAsync(block.Name, string.Join("\n", lines));
+        }
+        catch (Exception ex)
+        {
+            ViewModel.ErrorMessage = $"打开课程详情失败：{ex.Message}";
+        }
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -107,14 +126,22 @@ public sealed partial class SchedulePage : Page
         Execute(ViewModel.RefreshCommand);
     }
 
+    private bool IsTextInputFocused()
+    {
+        var focused = FocusManager.GetFocusedElement(XamlRoot);
+        return focused is TextBox or PasswordBox or ComboBox or AutoSuggestBox;
+    }
+
     private void OnPreviousWeekShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (IsTextInputFocused()) return;
         args.Handled = true;
         Execute(ViewModel.PreviousWeekCommand);
     }
 
     private void OnNextWeekShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (IsTextInputFocused()) return;
         args.Handled = true;
         Execute(ViewModel.NextWeekCommand);
     }

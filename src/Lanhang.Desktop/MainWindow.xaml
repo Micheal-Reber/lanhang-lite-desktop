@@ -12,12 +12,13 @@
     -->
     <Grid x:Name="RootGrid" KeyDown="OnRootKeyDown" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.KeyboardAccelerators>
-            <!-- Ctrl+1..5 切页（ui-spec §7）；Ctrl+, 在 KeyDown 里处理（VirtualKey 枚举没有逗号键） -->
+            <!-- Ctrl+1..6 切页（ui-spec §7）；Ctrl+, 在 KeyDown 里处理（VirtualKey 枚举没有逗号键） -->
             <KeyboardAccelerator Key="Number1" Modifiers="Control" Invoked="OnScheduleShortcut" />
             <KeyboardAccelerator Key="Number2" Modifiers="Control" Invoked="OnGradesShortcut" />
             <KeyboardAccelerator Key="Number3" Modifiers="Control" Invoked="OnCampusNetShortcut" />
             <KeyboardAccelerator Key="Number4" Modifiers="Control" Invoked="OnMomentsShortcut" />
             <KeyboardAccelerator Key="Number5" Modifiers="Control" Invoked="OnWorkbenchShortcut" />
+            <KeyboardAccelerator Key="Number6" Modifiers="Control" Invoked="OnGqhwShortcut" />
         </Grid.KeyboardAccelerators>
 
         <Grid.RowDefinitions>

@@ -40,4 +40,16 @@ public sealed class WebAppWindowService
 
         return _gqhw.OpenGqhwAsync();
     }
+
+    /// <summary>退出登录或退出应用时关闭所有独立网页窗口，避免旧会话残留或 WebView2 进程悬挂。</summary>
+    public void CloseAll()
+    {
+        var workbench = _workbench;
+        var gqhw = _gqhw;
+        _workbench = null;
+        _gqhw = null;
+
+        try { workbench?.Close(); } catch { }
+        try { gqhw?.Close(); } catch { }
+    }
 }
