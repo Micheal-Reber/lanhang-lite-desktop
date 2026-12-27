@@ -40,13 +40,8 @@
         </StackPanel>
 
         <Grid Grid.Row="2">
-            <ListView ItemsSource="{x:Bind ViewModel.Results}" SelectionMode="None">
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="Padding" Value="0,8" />
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    </Style>
-                </ListView.ItemContainerStyle>
+            <ListView ItemsSource="{x:Bind ViewModel.Results}" SelectionMode="None"
+                      ItemContainerStyle="{StaticResource StretchListViewItemStyle}">
                 <ListView.ItemTemplate>
                     <DataTemplate>
                         <StackPanel Spacing="2">

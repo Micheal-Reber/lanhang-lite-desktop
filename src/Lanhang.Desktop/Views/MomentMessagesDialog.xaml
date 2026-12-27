@@ -8,13 +8,8 @@
     DefaultButton="Close">
 
     <Grid Width="520" Height="420">
-        <ListView ItemsSource="{x:Bind ViewModel.Items}" SelectionMode="None">
-            <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem">
-                    <Setter Property="Padding" Value="0,8" />
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                </Style>
-            </ListView.ItemContainerStyle>
+        <ListView ItemsSource="{x:Bind ViewModel.Items}" SelectionMode="None"
+                  ItemContainerStyle="{StaticResource StretchListViewItemStyle}">
             <ListView.ItemTemplate>
                 <DataTemplate>
                     <Grid ColumnSpacing="10">

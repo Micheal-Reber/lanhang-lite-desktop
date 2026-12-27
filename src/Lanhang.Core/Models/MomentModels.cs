@@ -22,61 +22,50 @@ public sealed class MomentFeed
 /// </summary>
 public static class FeedContentParser
 {
-    public static string Text(string? content)
-    {
-        if (string.IsNullOrWhiteSpace(content)) return "";
-
-        try
-        {
-            using var doc = JsonDocument.Parse(content);
-            var root = doc.RootElement;
-            return root.ValueKind == JsonValueKind.Object &&
-                   root.TryGetProperty("text", out var textEl) &&
-                   textEl.ValueKind == JsonValueKind.String
-                ? textEl.GetString() ?? ""
-                : "";
-        }
-        catch
-        {
-            return content;
-        }
-    }
-
-    public static List<string> Media(string? content)
+    /// <summary>单次解析 JSON，同时取出正文与去重后的媒体地址列表。</summary>
+    public static (string Text, List<string> Media) Parse(string? content)
     {
         var urls = new List<string>();
-        if (string.IsNullOrWhiteSpace(content)) return urls;
+        if (string.IsNullOrWhiteSpace(content)) return ("", urls);
 
         try
         {
             using var doc = JsonDocument.Parse(content);
             var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object ||
-                !root.TryGetProperty("media", out var mediaEl) ||
-                mediaEl.ValueKind != JsonValueKind.Array)
+            if (root.ValueKind != JsonValueKind.Object) return ("", urls);
+
+            var text = root.TryGetProperty("text", out var textEl) &&
+                       textEl.ValueKind == JsonValueKind.String
+                ? textEl.GetString() ?? ""
+                : "";
+
+            if (root.TryGetProperty("media", out var mediaEl) &&
+                mediaEl.ValueKind == JsonValueKind.Array)
             {
-                return urls;
+                foreach (var m in mediaEl.EnumerateArray())
+                {
+                    if (m.ValueKind != JsonValueKind.Object) continue;
+
+                    string? url = null;
+                    if (m.TryGetProperty("url", out var u1) && u1.ValueKind == JsonValueKind.String) url = u1.GetString();
+                    else if (m.TryGetProperty("media_url", out var u2) && u2.ValueKind == JsonValueKind.String) url = u2.GetString();
+                    else if (m.TryGetProperty("file_url", out var u3) && u3.ValueKind == JsonValueKind.String) url = u3.GetString();
+
+                    if (!string.IsNullOrEmpty(url)) urls.Add(url);
+                }
             }
 
-            foreach (var m in mediaEl.EnumerateArray())
-            {
-                if (m.ValueKind != JsonValueKind.Object) continue;
-
-                string? url = null;
-                if (m.TryGetProperty("url", out var u1) && u1.ValueKind == JsonValueKind.String) url = u1.GetString();
-                else if (m.TryGetProperty("media_url", out var u2) && u2.ValueKind == JsonValueKind.String) url = u2.GetString();
-                else if (m.TryGetProperty("file_url", out var u3) && u3.ValueKind == JsonValueKind.String) url = u3.GetString();
-
-                if (!string.IsNullOrEmpty(url)) urls.Add(url);
-            }
+            return (text, urls.Distinct().ToList());
         }
         catch
         {
-            // 解析失败就只显示文本
+            return (content, urls);
         }
-
-        return urls.Distinct().ToList();
     }
+
+    public static string Text(string? content) => Parse(content).Text;
+
+    public static List<string> Media(string? content) => Parse(content).Media;
 }
 
 public sealed class MediaItem

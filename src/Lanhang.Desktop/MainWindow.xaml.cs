@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using Lanhang.Core.Services;
 using Lanhang.Desktop.Services;
 using Lanhang.Desktop.Views;
@@ -22,7 +23,17 @@ namespace Lanhang.Desktop;
 /// </summary>
 public sealed partial class MainWindow : Window
 {
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    private const string KeyWinX = "window.x";
+    private const string KeyWinY = "window.y";
+    private const string KeyWinW = "window.w";
+    private const string KeyWinH = "window.h";
+    private const string KeyWinMax = "window.maximized";
+
     private readonly Session _session;
+    private readonly AppStore _store;
     private readonly ThemeService _theme;
     private readonly NavigationService _navigation;
     private readonly NotificationService _notifications;
@@ -38,6 +49,7 @@ public sealed partial class MainWindow : Window
 
     public MainWindow(
         Session session,
+        AppStore store,
         ThemeService theme,
         NavigationService navigation,
         NotificationService notifications,
@@ -46,6 +58,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
 
         _session = session;
+        _store = store;
         _theme = theme;
         _navigation = navigation;
         _notifications = notifications;
@@ -136,8 +149,39 @@ public sealed partial class MainWindow : Window
         var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hwnd);
         var appWindow = AppWindow.GetFromWindowId(windowId);
 
-        // 1180×760：七列课表每列约 146px，刚好放得下「课程名 + 教室」两行
-        appWindow.Resize(new SizeInt32(1180, 760));
+        var dpi = GetDpiForWindow(hwnd);
+        var scale = dpi > 0 ? dpi / 96.0 : 1.0;
+
+        if (appWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.PreferredMinimumWidth = (int)Math.Round(880 * scale);
+            presenter.PreferredMinimumHeight = (int)Math.Round(560 * scale);
+        }
+
+        // 1180×760 DIP：按当前窗口 DPI 换算成物理像素，避免高缩放屏下窗口缩成一半
+        var defaultWidth = (int)Math.Round(1180 * scale);
+        var defaultHeight = (int)Math.Round(760 * scale);
+        var savedWidth = _store.GetInt(KeyWinW);
+        var savedHeight = _store.GetInt(KeyWinH);
+
+        var width = savedWidth >= (int)Math.Round(880 * scale) ? savedWidth : defaultWidth;
+        var height = savedHeight >= (int)Math.Round(560 * scale) ? savedHeight : defaultHeight;
+        appWindow.Resize(new SizeInt32(width, height));
+
+        if (_store.Contains(KeyWinX) && _store.Contains(KeyWinY))
+        {
+            var x = _store.GetInt(KeyWinX);
+            var y = _store.GetInt(KeyWinY);
+            if (IsPositionVisible(x, y, width, height))
+            {
+                appWindow.Move(new PointInt32(x, y));
+            }
+        }
+
+        if (_store.GetBool(KeyWinMax) && appWindow.Presenter is OverlappedPresenter maxPresenter)
+        {
+            maxPresenter.Maximize();
+        }
 
         // exe 已内嵌图标；这里再显式设一次，保证未打包模式下任务栏/Alt+Tab 也正确
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico");
@@ -147,6 +191,53 @@ public sealed partial class MainWindow : Window
         }
 
         return appWindow;
+    }
+
+    private static bool IsPositionVisible(int x, int y, int width, int height)
+    {
+        try
+        {
+            var areas = DisplayArea.FindAll();
+            for (var i = 0; i < areas.Count; i++)
+            {
+                var work = areas[i].WorkArea;
+                var overlapX = Math.Min(x + width, work.X + work.Width) - Math.Max(x, work.X);
+                var overlapY = Math.Min(y + height, work.Y + work.Height) - Math.Max(y, work.Y);
+                if (overlapX >= 120 && overlapY >= 80) return true;
+            }
+        }
+        catch
+        {
+        }
+
+        return false;
+    }
+
+    private void SaveWindowBounds()
+    {
+        try
+        {
+            if (_appWindow.Presenter is OverlappedPresenter presenter)
+            {
+                if (presenter.State == OverlappedPresenterState.Minimized) return;
+                var maximized = presenter.State == OverlappedPresenterState.Maximized;
+                _store.Set(KeyWinMax, maximized);
+                if (maximized) return;
+            }
+
+            var pos = _appWindow.Position;
+            var size = _appWindow.Size;
+            _store.SetMany(new[]
+            {
+                new System.Collections.Generic.KeyValuePair<string, string>(KeyWinX, pos.X.ToString()),
+                new System.Collections.Generic.KeyValuePair<string, string>(KeyWinY, pos.Y.ToString()),
+                new System.Collections.Generic.KeyValuePair<string, string>(KeyWinW, size.Width.ToString()),
+                new System.Collections.Generic.KeyValuePair<string, string>(KeyWinH, size.Height.ToString()),
+            });
+        }
+        catch
+        {
+        }
     }
 
     /// <summary>登录成功后由 LoginPage 调用</summary>
@@ -161,6 +252,7 @@ public sealed partial class MainWindow : Window
     /// <summary>退出登录后回到登录页</summary>
     public void AfterLogout()
     {
+        _webApps.CloseAll();
         // 同上：切回登录页时导航条要收起，但不能置 Enabled=false（否则登录页控件全部失活）
         Nav.IsPaneVisible = false;
         Nav.SelectedItem = null;
@@ -178,6 +270,7 @@ public sealed partial class MainWindow : Window
 
     private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
+        SaveWindowBounds();
         if (_exiting) return;
 
         // 收进托盘的前提是托盘真的建起来了；否则会变成「关不掉」
@@ -205,7 +298,9 @@ public sealed partial class MainWindow : Window
 
     public void ExitApp()
     {
+        SaveWindowBounds();
         _exiting = true;
+        _webApps.CloseAll();
         _tray?.Dispose();
         Application.Current.Exit();
     }
@@ -289,6 +384,12 @@ public sealed partial class MainWindow : Window
     {
         args.Handled = true;
         SelectNav(4);
+    }
+
+    private void OnGqhwShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        SelectNav(5);
     }
 
     /// <summary>

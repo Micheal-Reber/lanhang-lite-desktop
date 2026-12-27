@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -69,6 +70,52 @@ public sealed partial class StringToImageSourceConverter : IValueConverter
     private static readonly HttpClient ImageClient = new() { Timeout = TimeSpan.FromSeconds(20) };
 
     private static readonly ConcurrentDictionary<string, Lazy<Task<Uri?>>> Downloads = new();
+    private static readonly ConditionalWeakTable<BitmapImage, string> RequestedUrls = new();
+
+    public static string CacheDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "LanhangLite", "cache", "images");
+
+    /// <summary>当前图片缓存占用的字节总数。</summary>
+    public static long GetCacheSizeBytes()
+    {
+        try
+        {
+            if (!Directory.Exists(CacheDirectory)) return 0;
+            return new DirectoryInfo(CacheDirectory).GetFiles().Sum(f => f.Length);
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>清空磁盘图片缓存，返回是否全部成功删除。</summary>
+    public static bool ClearCache()
+    {
+        try
+        {
+            if (!Directory.Exists(CacheDirectory)) return true;
+            var ok = true;
+            foreach (var file in Directory.GetFiles(CacheDirectory))
+            {
+                try
+                {
+                    File.Delete(file);
+                }
+                catch
+                {
+                    ok = false;
+                }
+            }
+
+            return ok;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     public object? Convert(object value, Type targetType, object parameter, string language)
     {
@@ -76,7 +123,7 @@ public sealed partial class StringToImageSourceConverter : IValueConverter
 
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
 
-        var image = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
+        var image = new BitmapImage();
         if (int.TryParse(parameter as string, NumberStyles.None, CultureInfo.InvariantCulture, out var width)
             && width > 0)
         {
@@ -92,6 +139,7 @@ public sealed partial class StringToImageSourceConverter : IValueConverter
 
         if (uri.Scheme is not ("http" or "https")) return null;
 
+        RequestedUrls.AddOrUpdate(image, uri.AbsoluteUri);
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         _ = LoadCachedAsync(image, uri, dispatcher);
         return image;
@@ -102,25 +150,38 @@ public sealed partial class StringToImageSourceConverter : IValueConverter
 
     private static async Task LoadCachedAsync(BitmapImage image, Uri source, DispatcherQueue? dispatcher)
     {
+        var expectedUrl = source.AbsoluteUri;
         try
         {
             var cached = await ResolveCachedUriAsync(source).ConfigureAwait(false);
             if (dispatcher is null) return;
 
-            dispatcher.TryEnqueue(() => image.UriSource = cached ?? source);
+            dispatcher.TryEnqueue(() =>
+            {
+                if (RequestedUrls.TryGetValue(image, out var current) &&
+                    string.Equals(current, expectedUrl, StringComparison.Ordinal))
+                {
+                    image.UriSource = cached ?? source;
+                }
+            });
         }
         catch
         {
             // 缓存路径失败时回退原始 URI；图片问题不影响动态正文或其他图片加载。
-            dispatcher?.TryEnqueue(() => image.UriSource = source);
+            dispatcher?.TryEnqueue(() =>
+            {
+                if (RequestedUrls.TryGetValue(image, out var current) &&
+                    string.Equals(current, expectedUrl, StringComparison.Ordinal))
+                {
+                    image.UriSource = source;
+                }
+            });
         }
     }
 
     private static async Task<Uri?> ResolveCachedUriAsync(Uri source)
     {
-        var directory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "LanhangLite", "cache", "images");
+        var directory = CacheDirectory;
         Directory.CreateDirectory(directory);
 
         var key = System.Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source.AbsoluteUri)));
@@ -226,6 +287,7 @@ public sealed partial class StringToImageSourceConverter : IValueConverter
         }
 
         const long maxBytes = 192L * 1024 * 1024;
+        var expireBefore = DateTime.UtcNow.AddDays(-30);
         var files = new DirectoryInfo(directory).GetFiles()
             .Where(file => !file.Name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
             .OrderBy(file => file.LastAccessTimeUtc)
@@ -233,7 +295,8 @@ public sealed partial class StringToImageSourceConverter : IValueConverter
         var total = files.Sum(file => file.Length);
         foreach (var file in files)
         {
-            if (total <= maxBytes) break;
+            var expired = file.LastAccessTimeUtc < expireBefore;
+            if (!expired && total <= maxBytes) break;
             try
             {
                 total -= file.Length;

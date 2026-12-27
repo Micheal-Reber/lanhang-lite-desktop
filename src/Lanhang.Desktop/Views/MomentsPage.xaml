@@ -56,13 +56,8 @@
                 <ListView x:Name="Posts"
                           ItemsSource="{x:Bind ViewModel.Feeds}"
                           Padding="0,8,0,8"
-                          SelectionMode="None">
-                    <ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem">
-                            <Setter Property="Padding" Value="16,12" />
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        </Style>
-                    </ListView.ItemContainerStyle>
+                          SelectionMode="None"
+                          ItemContainerStyle="{StaticResource MomentListViewItemStyle}">
 
                     <ListView.ItemTemplate>
                         <DataTemplate>

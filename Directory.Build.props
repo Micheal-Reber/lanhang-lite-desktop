@@ -1,0 +1,11 @@
+<Project>
+  <!-- 全仓库单一事实来源：版本号与共享编译选项 -->
+  <PropertyGroup>
+    <Version>1.2.0</Version>
+    <AssemblyVersion>1.2.0.0</AssemblyVersion>
+    <FileVersion>1.2.0.0</FileVersion>
+    <Product>蓝航 Lite</Product>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>

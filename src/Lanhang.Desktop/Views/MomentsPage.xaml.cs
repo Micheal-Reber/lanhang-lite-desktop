@@ -20,6 +20,7 @@ public sealed partial class MomentsPage : Page
     private readonly MomentsFilterViewModel _filter;
     private readonly MomentSearchViewModel _search;
     private ScrollViewer? _listScroll;
+    private bool _dialogOpen;
     private bool _loaded;
 
     public MomentsPage(MomentsViewModel viewModel, MomentProfileViewModel profile,
@@ -112,11 +113,30 @@ public sealed partial class MomentsPage : Page
         return null;
     }
 
+    private async System.Threading.Tasks.Task ShowDialogSafeAsync(ContentDialog dialog)
+    {
+        if (_dialogOpen) return;
+        _dialogOpen = true;
+        try
+        {
+            dialog.XamlRoot = XamlRoot;
+            await dialog.ShowAsync();
+        }
+        catch (Exception ex)
+        {
+            ViewModel.ErrorMessage = $"打开对话框失败：{ex.Message}";
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+    }
+
     // ---------------- 发布 / 消息 ----------------
 
     private async void OnPublishClick(object sender, RoutedEventArgs e)
     {
-        var dialog = new PublishMomentDialog(_publish) { XamlRoot = XamlRoot };
+        var dialog = new PublishMomentDialog(_publish);
 
         dialog.Published += async (_, _) =>
         {
@@ -124,34 +144,34 @@ public sealed partial class MomentsPage : Page
             await ViewModel.LoadFirstPageAsync();
         };
 
-        await dialog.ShowAsync();
+        await ShowDialogSafeAsync(dialog);
     }
 
     private async void OnMessagesClick(object sender, RoutedEventArgs e)
     {
-        var dialog = new MomentMessagesDialog(Messages) { XamlRoot = XamlRoot };
-        await dialog.ShowAsync();
+        var dialog = new MomentMessagesDialog(Messages);
+        await ShowDialogSafeAsync(dialog);
     }
 
     /// <summary>我的动态：复用个人主页，只是把 userId 换成自己</summary>
     private async void OnMyMomentsClick(object sender, RoutedEventArgs e)
     {
-        var dialog = new MomentProfileDialog(_profile, _profilePosts) { XamlRoot = XamlRoot };
-
-        await _profile.LoadAsync(ViewModel.SelfUserId);
-        await dialog.ShowAsync();
+        if (_dialogOpen) return;
+        var dialog = new MomentProfileDialog(_profile, _profilePosts);
+        _ = _profile.LoadAsync(ViewModel.SelfUserId);
+        await ShowDialogSafeAsync(dialog);
     }
 
     private async void OnSearchClick(object sender, RoutedEventArgs e)
     {
-        var dialog = new MomentSearchDialog(_search) { XamlRoot = XamlRoot };
-        await dialog.ShowAsync();
+        var dialog = new MomentSearchDialog(_search);
+        await ShowDialogSafeAsync(dialog);
     }
 
     private async void OnFilterClick(object sender, RoutedEventArgs e)
     {
-        var dialog = new MomentsFilterDialog(_filter) { XamlRoot = XamlRoot };
-        await dialog.ShowAsync();
+        var dialog = new MomentsFilterDialog(_filter);
+        await ShowDialogSafeAsync(dialog);
     }
 
     // ---------------- 交互 ----------------
@@ -166,7 +186,7 @@ public sealed partial class MomentsPage : Page
 
     private async void OnDeleteClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: MomentFeedItem item }) return;
+        if (_dialogOpen || sender is not Button { Tag: MomentFeedItem item }) return;
 
         var confirm = new ContentDialog
         {
@@ -178,15 +198,27 @@ public sealed partial class MomentsPage : Page
             XamlRoot = XamlRoot,
         };
 
-        if (await confirm.ShowAsync() == ContentDialogResult.Primary)
+        _dialogOpen = true;
+        try
         {
-            await ViewModel.DeletePostCommand.ExecuteAsync(item);
+            if (await confirm.ShowAsync() == ContentDialogResult.Primary)
+            {
+                await ViewModel.DeletePostCommand.ExecuteAsync(item);
+            }
+        }
+        catch (Exception ex)
+        {
+            ViewModel.ErrorMessage = $"打开确认框失败：{ex.Message}";
+        }
+        finally
+        {
+            _dialogOpen = false;
         }
     }
 
     private async void OnCommentClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: MomentFeedItem item }) return;
+        if (_dialogOpen || sender is not Button { Tag: MomentFeedItem item }) return;
 
         var input = new TextBox
         {
@@ -207,7 +239,20 @@ public sealed partial class MomentsPage : Page
             XamlRoot = XamlRoot,
         };
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        _dialogOpen = true;
+        try
+        {
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        }
+        catch (Exception ex)
+        {
+            ViewModel.ErrorMessage = $"打开评论框失败：{ex.Message}";
+            return;
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
 
         await ViewModel.AddCommentCommand.ExecuteAsync(
             new MomentsViewModel.AddCommentRequest(item.FeedId, input.Text));
@@ -216,12 +261,11 @@ public sealed partial class MomentsPage : Page
     /// <summary>点头像 / 名字 → 个人主页（Dialog，不打断时间线）</summary>
     private async void OnAuthorClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: string userId } || string.IsNullOrEmpty(userId)) return;
+        if (_dialogOpen || sender is not Button { Tag: string userId } || string.IsNullOrEmpty(userId)) return;
 
-        var dialog = new MomentProfileDialog(_profile, _profilePosts) { XamlRoot = XamlRoot };
-
-        await _profile.LoadAsync(userId);
-        await dialog.ShowAsync();
+        var dialog = new MomentProfileDialog(_profile, _profilePosts);
+        _ = _profile.LoadAsync(userId);
+        await ShowDialogSafeAsync(dialog);
     }
 
     /// <summary>点图 → 大图查看器（同一动态的多图可左右翻页，← → 切换，Esc 关闭）</summary>

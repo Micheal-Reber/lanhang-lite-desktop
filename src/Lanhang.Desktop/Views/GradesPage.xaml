@@ -103,14 +103,8 @@
                 </Grid>
 
                 <ListView Grid.Row="1" SelectionMode="None" IsItemClickEnabled="False"
-                          ItemsSource="{x:Bind ViewModel.Scores}">
-                    <ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem">
-                            <Setter Property="MinHeight" Value="40" />
-                            <Setter Property="Padding" Value="16,0" />
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        </Style>
-                    </ListView.ItemContainerStyle>
+                          ItemsSource="{x:Bind ViewModel.Scores}"
+                          ItemContainerStyle="{StaticResource GradeListViewItemStyle}">
                     <ListView.ItemTemplate>
                         <DataTemplate>
                             <Grid Height="40">
